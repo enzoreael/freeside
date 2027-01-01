@@ -1,0 +1,21 @@
+# Build output and Xcode state
+build/
+DerivedData/
+*.xcarchive
+*.xcresult
+*.xcactivitylog
+xcuserdata/
+*.xcuserstate
+
+# Local signing material and test packages (never commit)
+.freeside-local/
+*.pem
+*.p12
+*.key
+*.mobileprovision
+*.ipa
+*.deb
+*.log
+
+# macOS
+.DS_Store

@@ -1,0 +1,311 @@
+diff --git a/src/archo.cpp b/src/archo.cpp
+index 0ce2da0..e2f836c 100644
+--- a/src/archo.cpp
++++ b/src/archo.cpp
+@@ -5,6 +5,132 @@
+ 
+ uint64_t ZArchO::s_uExecSegLimit = 0;
+ 
++// Read the XML entitlements blob from an existing code signature. App Store
++// and sideloaded builds carry the app's real capabilities (app groups, shared
++// keychain groups, etc.) here even when no provisioning profile is embedded.
++static bool ExtractEntitlementsXml(uint8_t* pCSBase, string& outXml)
++{
++    outXml.clear();
++    CS_SuperBlob* psb = (CS_SuperBlob*)pCSBase;
++    if (NULL == psb || CSMAGIC_EMBEDDED_SIGNATURE != LE(psb->magic)) {
++        return false;
++    }
++    CS_BlobIndex* pbi = (CS_BlobIndex*)(pCSBase + sizeof(CS_SuperBlob));
++    uint32_t count = LE(psb->count);
++    uint32_t total = LE(psb->length);
++    for (uint32_t i = 0; i < count; i++, pbi++) {
++        if (CSSLOT_ENTITLEMENTS != LE(pbi->type)) {
++            continue;
++        }
++        uint32_t off = LE(pbi->offset);
++        if (off + 8 > total) {
++            return false;
++        }
++        uint8_t* pSlotBase = pCSBase + off;
++        uint32_t len = LE(*(((uint32_t*)pSlotBase) + 1));
++        if (len < 16 || off + len > total) {
++            return false;
++        }
++        outXml.assign((const char*)pSlotBase + 8, len - 8);
++        return !outXml.empty();
++    }
++    return false;
++}
++
++static bool WildcardProfileCoversBundle(ZSignAsset* pSignAsset)
++{
++    if (NULL == pSignAsset || pSignAsset->m_strTeamId.empty() || pSignAsset->m_strApplicationId.empty()) {
++        return false;
++    }
++    const string teamDot = pSignAsset->m_strTeamId + ".";
++    const string& appId = pSignAsset->m_strApplicationId;
++    return appId.size() >= teamDot.size() + 1 &&
++           appId.compare(0, teamDot.size(), teamDot) == 0 &&
++           appId.compare(appId.size() - 2, 2, ".*") == 0;
++}
++
++static string NormalizeEntitlementsForBundle(ZSignAsset* pSignAsset, uint8_t* pCSBase, const string& bundleId)
++{
++    if (NULL == pSignAsset) {
++        return string();
++    }
++    string base = pSignAsset->m_strEntitleData;
++    jvalue jvBase, jvOrig;
++    bool haveBase = jvBase.read_plist(base) && jvBase.is_object();
++    bool wildcard = WildcardProfileCoversBundle(pSignAsset);
++    if (haveBase && wildcard && !bundleId.empty()) {
++        // A wildcard App ID profile (TEAM.*) can cover any bundle identifier,
++        // so sign with the app's actual App ID (Now Playing, widgets and other
++        // iOS services rely on application-identifier matching the bundle).
++        // Explicit App ID profiles only validate their own App ID; for those,
++        // keep whatever application-identifier the profile/entitlements carry
++        // because iOS rejects any other App ID at install time.
++        // Original app-group identifiers are deliberately not copied because
++        // the provisioning profile does not grant them; the Freeside runtime
++        // shim redirects group lookups to the group granted by the profile.
++        jvBase["application-identifier"] = pSignAsset->m_strTeamId + "." + bundleId;
++    }
++
++    if (!haveBase) {
++        return base;
++    }
++    string origXml;
++    bool haveOrig = pCSBase != NULL && ExtractEntitlementsXml(pCSBase, origXml) &&
++                    jvOrig.read_plist(origXml) && jvOrig.is_object();
++
++    // Keep shared keychain groups remapped to our signing team so the host
++    // app and its extensions keep sharing the same keychain items. Some IPAs
++    // use a keychain prefix different from their team-identifier, so remap
++    // every non-wildcard group by replacing its prefix before the first dot.
++    if (haveOrig && jvOrig.has("keychain-access-groups")) {
++        jvalue groups;
++        if (jvBase.has("keychain-access-groups")) {
++            const jvalue& baseGroups = jvBase["keychain-access-groups"];
++            if (baseGroups.is_array()) {
++                for (size_t i = 0; i < baseGroups.size(); i++) {
++                    groups.push_back(baseGroups[i]);
++                }
++            }
++        }
++        const string signTeam = pSignAsset->m_strTeamId;
++        const jvalue& origGroups = jvOrig["keychain-access-groups"];
++        if (origGroups.is_array() && !signTeam.empty()) {
++            for (size_t i = 0; i < origGroups.size(); i++) {
++                string group = origGroups[i].as_cstr();
++                if (group.empty()) continue;
++                if (group.compare(0, signTeam.size() + 1, signTeam + ".") != 0) {
++                    size_t dot = group.find('.');
++                    if (dot != string::npos) {
++                        group = signTeam + group.substr(dot);
++                    } else {
++                        group = signTeam + "." + group;
++                    }
++                }
++                bool exists = false;
++                for (size_t j = 0; j < groups.size(); j++) {
++                    if (groups[j].as_cstr() == group) {
++                        exists = true;
++                        break;
++                    }
++                }
++                if (!exists) {
++                    groups.push_back(group);
++                }
++            }
++        }
++        if (groups.size() > 0) {
++            jvBase["keychain-access-groups"] = groups;
++        }
++    }
++
++    if (!wildcard && !haveOrig) {
++        return base;
++    }
++    string out;
++    jvBase.style_write_plist(out);
++    return out.empty() ? base : out;
++}
++
+ ZArchO::ZArchO()
+ {
+ 	m_pBase = NULL;
+@@ -338,9 +464,14 @@ bool ZArchO::BuildCodeSignature(ZSignAsset* pSignAsset,
+ 	string strDerEntitlementsSlot;
+ 
+ 	string strEmptyEntitlements = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict/>\n</plist>\n";
++	// Use each executable's own original entitlements (normalized to our
++	// identity) so app extensions keep their app groups and keychain groups.
++	string strNormalizedEntitlements = IsExecute() ? NormalizeEntitlementsForBundle(pSignAsset, m_pSignBase, strBundleId) : string();
++	string strXmlEntitlements = IsExecute() ? strNormalizedEntitlements : string();
++	string strDerEntitlements = IsExecute() ? strNormalizedEntitlements : string();
+ 	ZSign::SlotBuildRequirements(strBundleId, pSignAsset->m_strSubjectCN, strRequirementsSlot);
+-	ZSign::SlotBuildEntitlements(IsExecute() ? pSignAsset->m_strEntitleData : strEmptyEntitlements, strEntitlementsSlot);
+-	ZSign::SlotBuildDerEntitlements(IsExecute() ? pSignAsset->m_strEntitleData : "", strDerEntitlementsSlot);
++	ZSign::SlotBuildEntitlements(IsExecute() ? strXmlEntitlements : strEmptyEntitlements, strEntitlementsSlot);
++	ZSign::SlotBuildDerEntitlements(IsExecute() ? strDerEntitlements : "", strDerEntitlementsSlot);
+ 
+ 	string strRequirementsSlotSHA1;
+ 	string strRequirementsSlotSHA256;
+diff --git a/src/bundle.cpp b/src/bundle.cpp
+index 0c679a2..944c9e2 100644
+--- a/src/bundle.cpp
++++ b/src/bundle.cpp
+@@ -144,7 +144,16 @@ bool ZBundle::GetObjectsToSign(const string& strFolder, jvalue& jvInfo)
+ 			}
+ 		}
+ 		if (bMachO) {
+-			jvInfo["files"].push_back(strPath.substr(m_strAppFolder.size() + 1));
++			string strRel = strPath.substr(m_strAppFolder.size() + 1);
++			string strRootExe = jvInfo["bundle_executable"];
++			bool bInsideBundle = (strRel == strRootExe) ||
++				string::npos != strRel.find(".appex/") ||
++				string::npos != strRel.find(".framework/") ||
++				string::npos != strRel.find(".app/") ||
++				string::npos != strRel.find(".xctest/");
++			if (!bInsideBundle) {
++				jvInfo["files"].push_back(strRel);
++			}
+ 		}
+ 		return false;
+ 	});
+@@ -407,21 +416,26 @@ bool ZBundle::SignNode(jvalue& jvNode)
+ 	// generated: the seal hashes every file in the bundle, so a profile
+ 	// written after sealing leaves the bundle failing Apple's verifier with
+ 	// "a sealed resource is missing or invalid" (codesign --verify --strict).
+-	if (m_pSignAssets) {
++	if (m_pSignAssets && !m_pSignAssets->empty()) {
+ 		auto endsWith = [](const string& str, const string& suffix) {
+ 			return str.size() >= suffix.size() && 0 == str.compare(str.size()-suffix.size(), suffix.size(), suffix);
+ 		};
++		ZSignAsset* pChosen = &m_pSignAssets->front();
+ 		for (auto it = m_pSignAssets->rbegin(); it != m_pSignAssets->rend(); ++it) {
+-			m_pSignAsset = &(*it);
+-			if (endsWith(m_pSignAsset->m_strApplicationId, strBundleId)) {
+-				if (!ZFile::WriteFileV(m_pSignAsset->m_strProvData, "%s/%s/embedded.mobileprovision", m_strAppFolder.c_str(), strFolder.c_str())) {
+-					ZLog::ErrorV(">>> Can't write embedded.mobileprovision!\n");
+-					return false;
+-				}
+-				bForceSign = true;
++			if (endsWith(it->m_strApplicationId, strBundleId)) {
++				pChosen = &(*it);
+ 				break;
+ 			}
+ 		}
++		// Patched for FreeTroll: the global libmis keychain-access-groups
++		// bypass lets one genuine profile cover arbitrary bundle IDs, so always
++		// embed the fallback profile even when the profile AppID differs.
++		m_pSignAsset = pChosen;
++		if (!ZFile::WriteFileV(m_pSignAsset->m_strProvData, "%s/%s/embedded.mobileprovision", m_strAppFolder.c_str(), strFolder.c_str())) {
++			ZLog::ErrorV(">>> Can't write embedded.mobileprovision!\n");
++			return false;
++		}
++		bForceSign = true;
+ 	}
+ 
+ 	ZFile::CreateFolderV("%s/_CodeSignature", strBaseFolder.c_str());
+diff --git a/src/common/archive.cpp b/src/common/archive.cpp
+index 78c49b1..1c22cdf 100644
+--- a/src/common/archive.cpp
++++ b/src/common/archive.cpp
+@@ -17,6 +17,9 @@ void Zip::GetModificationTime(const char* path, void* zfi)
+ 	struct stat st = { 0 };
+ 	memset(zi, 0, sizeof(zip_fileinfo));
+ 	if (0 == stat(path, &st)) {
++		// Preserve Unix permissions in the ZIP central directory so IPA
++		// executables stay executable after extraction.
++		zi->external_fa = ((uint32_t)st.st_mode) << 16;
+ #ifdef _WIN32
+ 		struct tm tm = { 0 };
+ 		localtime_s(&tm, &st.st_mtime);
+diff --git a/src/openssl.cpp b/src/openssl.cpp
+index aca1b6b..93c0dd9 100644
+--- a/src/openssl.cpp
++++ b/src/openssl.cpp
+@@ -825,6 +825,29 @@ ZSignAsset::ZSignAsset()
+ 	m_bSHA256Only = false;
+ }
+ 
++// iOS 27 provisioning profiles can carry a DER-encoded plist instead of XML.
++// The application-identifier value is still a plain DER UTF8String right after
++// the key, so read its length-prefixed bytes to recognise wildcard App IDs.
++static string ExtractDerProfileAppId(const string& content)
++{
++    const char* key = "application-identifier";
++    size_t pos = content.find(key);
++    if (pos == string::npos) return "";
++    pos += strlen(key);
++    if (pos + 2 > content.size() || (uint8_t)content[pos] != 0x0c) return "";
++    size_t len = (uint8_t)content[pos + 1];
++    size_t start = pos + 2;
++    if (len & 0x80) {
++        size_t n = len & 0x7f;
++        if (n == 0 || n > 3 || start + n > content.size()) return "";
++        len = 0;
++        for (size_t i = 0; i < n; i++) len = (len << 8) | (uint8_t)content[start + i];
++        start += n;
++    }
++    if (len == 0 || len > 255 || start + len > content.size()) return "";
++    return content.substr(start, len);
++}
++
+ bool ZSignAsset::Init(
+ 	const string& strCertFile,
+ 	const string& strPKeyFile, 
+@@ -858,13 +881,38 @@ bool ZSignAsset::Init(
+ 
+ 	jvalue jvProv;
+ 	string strProvContent;
++	bool bProvParsed = false;
+ 	if (GetCMSContent(m_strProvData, strProvContent)) {
+ 		if (jvProv.read_plist(strProvContent)) {
++			bProvParsed = true;
+ 			m_strApplicationId = jvProv["Entitlements"]["application-identifier"].as_cstr();
+ 			m_strTeamId = jvProv["TeamIdentifier"][0].as_cstr();
+ 			if (m_strEntitleData.empty()) {
+ 				jvProv["Entitlements"].style_write_plist(m_strEntitleData);
+ 			}
++		} else {
++			string derAppId = ExtractDerProfileAppId(strProvContent);
++			if (!derAppId.empty()) {
++				if (m_strApplicationId.empty()) m_strApplicationId = derAppId;
++				if (m_strTeamId.empty()) {
++					size_t dot = derAppId.find('.');
++					if (dot != string::npos) m_strTeamId = derAppId.substr(0, dot);
++				}
++			}
++		}
++	}
++	// iOS 27 provisioning profiles may carry a DER-encoded plist payload that
++	// the legacy plist parser cannot read. The editable entitlements file
++	// carries the same team and application identifiers, so use it as fallback.
++	if (!bProvParsed && !m_strEntitleData.empty()) {
++		jvalue jvEnt;
++		if (jvEnt.read_plist(m_strEntitleData)) {
++			if (m_strApplicationId.empty() && jvEnt.has("application-identifier")) {
++				m_strApplicationId = jvEnt["application-identifier"].as_cstr();
++			}
++			if (m_strTeamId.empty() && jvEnt.has("com.apple.developer.team-identifier")) {
++				m_strTeamId = jvEnt["com.apple.developer.team-identifier"].as_cstr();
++			}
+ 		}
+ 	}
+ 
+diff --git a/src/third-party/minizip/zip.c b/src/third-party/minizip/zip.c
+index 60bdffa..8f9feb5 100644
+--- a/src/third-party/minizip/zip.c
++++ b/src/third-party/minizip/zip.c
+@@ -46,7 +46,7 @@
+ /* compile with -Dlocal if your debugger can't find static symbols */
+ 
+ #ifndef VERSIONMADEBY
+-# define VERSIONMADEBY   (0x0) /* platform dependent */
++# define VERSIONMADEBY   (0x031e) /* Unix, ZIP 3.0 */
+ #endif
+ 
+ #ifndef Z_BUFSIZE

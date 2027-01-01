@@ -1,0 +1,223 @@
+# Handoff: create provisioning profiles inside Freeside with the user's Apple ID
+
+## The problem in plain words
+
+Freeside can already sign apps, keep several provisioning profiles, and automatically match an app to the profile whose App ID belongs to it. What it cannot do yet is **create a new provisioning profile when no matching profile exists**.
+
+Today a user who installs Spotify with the Spotify profile gets a working Spotify. Then they install Geometry and see:
+
+- Bundle ID: `com.robtop.geometryjump`
+- Signed as: `com.spotify.client...` (Spotify's profile App ID)
+
+The **Use profile App ID** toggle only works when the profile belongs to that app. A user who does not already know how to make an Apple provisioning profile is stuck, and sending them to Zeus, SideStore, AltStore or Xcode is confusing.
+
+The goal: let Freeside sign in to the user's Apple account on-device, create/find the App ID and provisioning profile for an app's Bundle ID, save it in `Documents/SigningProfiles`, and automatically use it.
+
+## Status (current)
+
+The design prototype's round 31 Apple ID code has been ported into the real app under `Freeside/AppleID/`:
+real SRP sign-in, 2FA, Anisette server rotation (jkcoxson first), teams, certificates, devices, App IDs, profiles and Keychain storage.
+`SigningProfiles.shared` / `SigningProfileCatalog` refresh from `Documents/SigningProfiles`, match profiles to apps and pass the matched
+profile path to the engine per install. `Use profile App ID` remains off by default and installing without it needs no account or App ID.
+
+Remaining checks:
+
+- Real Apple ID sign-in and **Create profile** need a test with a real account (the assistant does not have credentials). Apple profile creation
+  needs this iPhone's UDID; on iOS 27 `MGCopyAnswer("UniqueDeviceID")` returns nil, so Freeside reads a pairing file in Documents or a
+  single-device embedded profile. Put a pairing file in Freeside's folder if profile creation ends with `unknownIPhone`.
+- The UDID is only needed for creating a new profile, never for installing with an existing/imported profile or with `Use profile App ID` off.
+- Pairing is now implemented (round 34). On iOS 27 Freeside creates the pairing file itself: Apple ID sign-in and 2FA first, then if the
+  phone is unknown `PairingSteps` shows Developer Mode steps; the user taps **Pair with Freeside** in Settings and types the six-digit code
+  shown in Freeside. `PairingHost`/`PairingTalk`/`PairingCode` save `Documents/pairingFile.plist` with the UDID and profile creation continues
+  automatically. Account → This iPhone → Pairing file shows whether the phone is known, lets you make a new one or remove it, and older
+  pairing files in Documents still count for the UDID. Below iOS 27 only picking an existing pairing file is offered. This has been tested
+  against the Python stand-in and in the simulator; it has not been tried with a real iPhone in Settings yet.
+- App updates across signing identities (round 34/35): `TakenID` offers **Update <app>** (real engine backs up the data container and old
+  app, replaces the old copy, reinstalls and restores data, rolling back on failure) and **Keep both** (`<bundle>.2`). `Problem.takenID`
+  handles the case where the engine discovers the conflict during install. The design's “starts fresh” wording is intentionally changed
+  in the real app to keeping the app's data.
+- Respring still needs device confirmation after the lara-f2 WebKit respring implementation.
+- When an app with the same Bundle ID was signed with another identity, Freeside now keeps its data: it backs up Documents/Library and the
+  old app, uninstalls, installs the new signed copy, restores the data into the new container, and rolls back if that fails. Verified with a
+  test app; `docs/RESEARCH.md` records the boundary and method.
+
+## Current state (already implemented)
+
+Do not redo these; build on them.
+
+- Multi-profile storage and matching:
+  - `Freeside/App/SigningProfiles.swift`
+    - `SigningProfile` (parsed metadata: name, appID, teamID, uuid, wildcard)
+    - `SigningProfileCatalog` stores profiles from `Documents/SigningProfiles`, `Documents/signing.mobileprovision`, and the bundle profiles.
+    - `SigningProfileCatalog.profile(for:)` chooses exact Bundle ID match, then free-team suffix match (`bundle.TEAMID`), then wildcard, otherwise nil.
+    - `SigningProfileCatalog.add(_:info:)` saves another profile and keeps the old active profile in `SigningProfiles`.
+    - `SigningProfileCatalog.validate(_:)` validates profile bytes using the engine parser.
+    - Catalog is refreshed on `Notification.Name.signingIdentityChanged`.
+  - Engine helpers in `Freeside/Engine/kexploit/nonce_probe.m` and `Freeside/Engine/Freeside-Bridging-Header.h`:
+    - `ds_profile_info_json(const char *path)` returns JSON metadata for one profile.
+    - `ds_set_signing_profile_path(const char *path)` selects a profile for one install.
+  - `Freeside/App/DeviceService.swift`
+    - `install(path:options:profilePath:progress:)` passes the matched profile path to the engine and clears it afterwards.
+  - `Freeside/Screens/InstallView.swift`
+    - `run` and `updateAll` pass `SigningProfileCatalog.profile(for: source.bundle) ?? ...` to `DeviceService.install`.
+  - `Freeside/App/SampleData.swift`
+    - `AppItem.shownBundle` uses the matched profile's App ID when Use profile App ID is on.
+  - `Freeside/Screens/OptionsPage.swift`
+    - Uses `SigningProfileCatalog.profile(for: app.bundle)` for the profile ID, warnings, and info sheets.
+    - **Use profile App ID is off by default.**
+    - Toggle is under **Install options → Identity**.
+  - `Freeside/Screens/SigningIdentityPage.swift`
+    - Profile import stores a copy in `Documents/SigningProfiles` and sets the active profile.
+    - Shows saved profiles when there is more than one.
+- Signing certificate import already exists:
+  - `.p12` + password or PEM cert/key under Settings → Signing → Certificate.
+  - SideStore/AltStore certificate callback via `freeside://certificate?...`.
+  - Certificate and profile status, password validation, and wrong-password problems are already handled.
+- Engine signing:
+  - `zsign` embeds the selected profile, signs all nested bundles/extensions, and installs via `MobileInstallation`.
+- App build:
+  - `bash scripts/build_unsigned_ipa.sh` writes `build/Freeside.ipa`.
+  - Final unsigned IPA must remain version `1.0.0` build `1`, bundle `com.freeside.app`, no signing assets in the IPA.
+
+## What to add
+
+### 1. In-app Apple account sign-in
+
+Add a real Apple account connection in Freeside. Reference implementations to study (respect their licenses and attribute):
+
+- SideStore / AltStore Apple ID login and profile creation code.
+- Anisette data generation/use for Apple's developer authentication.
+
+Minimum requirements:
+
+- UI under **Settings → Signing** (an **Apple Account** row/card):
+  - Sign in with Apple ID and password.
+  - Handle Apple's two-factor authentication (6-digit code) with a retry path and clear errors.
+  - Store only what is needed in Keychain (session tokens / auth data). Never store the raw password long-term.
+  - Show team name / team ID once signed in.
+  - Sign out clears tokens and Keychain items.
+  - Do not log passwords, 2FA codes, session cookies, auth headers, certificates, or private keys. Never print them to `freeside.log` or the UI.
+- Network access is allowed only for Apple developer authentication/profile endpoints. Explain in the UI that Freeside contacts Apple to create the profile.
+- Handle no network, Apple outage, wrong password, wrong/expired 2FA code, locked account, rate limits, and missing developer team membership in plain language.
+- If anisette needs a server, make it configurable/transparent and do not hardcode secrets. Prefer on-device generation where practical. Document exactly what is sent to Apple or any anisette service.
+
+### 2. Create a profile for an app
+
+When the user opens an app's Install options, turns **Use profile App ID** on, and no matching profile exists:
+
+- Show a clear call to action:
+  - **Create profile for `<App name>`** or **Create profile for `<bundle id>`**.
+- Tapping it:
+  1. Requires an Apple account connection and an imported signing certificate.
+  2. Uses the existing imported development certificate (match it in the Apple account) or, if none matches, guides the user to import/create the certificate. MVP may require the certificate to already be imported; do not silently generate a new identity unless explicitly handled and tested.
+  3. Finds or creates the App ID for the app's Bundle ID.
+     - Free personal teams may suffix the App ID with the team ID (for example `com.robtop.geometryjump.B5QZ74R3A9`). Freeside already treats `bundle.TEAMID` as matching via `InstallOptions.profileMatches` and `SigningProfile.matches`.
+  4. Registers the device UDID if needed.
+  5. Creates the iOS development provisioning profile with that App ID, the certificate and the device.
+  6. Downloads the profile bytes, validates them with `SigningProfileCatalog.validate`, and saves them with `SigningProfileCatalog.add` (or equivalent atomic write into `Documents/SigningProfiles`).
+  7. Refreshes `SigningProfileCatalog`, posts `.signingIdentityChanged`, and returns to the install options sheet.
+- After creation, the matching profile must be selected automatically. Toggling **Use profile App ID** on must make Bundle ID and Signed as the app's matching App ID, not Spotify's.
+- Also allow profile creation from Settings → Signing when a bundle ID is known, but the primary flow is from the app's Install options.
+- Show profile limits clearly. On a **free Personal Team**, Apple allows **10 new App IDs per rolling 7 days**. The limit is on creating App IDs, not on making another profile for an App ID that already exists. Deleting an App ID does not give the slot back; recreating it still counts. Paid accounts use different limits.
+- One tap creates **one App ID at most** (only when that app does not already have one) and **one profile** for that app. Do not batch-create IDs or profiles. Reuse an existing App ID/profile whenever possible so the action uses 0 new weekly slots. If Apple refuses because the limit is reached, show a plain-language message with when to try again; do not retry in a loop. Never fake a profile by modifying an existing profile. Apple's CMS signature must remain valid.
+
+### 3. No matching profile fallback
+
+If the user has no matching profile and chooses not to create one:
+
+- Keep the current warning that the active profile belongs to another app.
+- Do not silently use another app's profile while claiming Use profile App ID will work.
+- Explain the path: **Create profile for this app** or **Import a profile**.
+
+## UI/UX rules
+
+Follow `DESIGN.md`:
+
+- No gray dead ends. A missing profile offers **Create profile for `<app>`**.
+- Plain language, no technical errors on screen; technical details only in the log.
+- Apple sign-in and 2FA use `Freeside`'s own sheets/pop-ups, consistent with the existing design system.
+- Progress while creating a profile uses `RunView` / `RunPlan` with real steps:
+  - Checking Apple account
+  - Checking App ID
+  - Registering this iPhone
+  - Creating profile
+  - Saving profile
+- The sheet continues into Install options or install after success.
+- Never put Apple password, 2FA code, session token or signing secrets in logs, analytics, screenshots, docs or the repository.
+
+## Files to inspect first
+
+- `Freeside/App/SigningProfiles.swift`
+- `Freeside/Screens/SigningIdentityPage.swift`
+- `Freeside/Screens/OptionsPage.swift`
+- `Freeside/App/DeviceService.swift`
+- `Freeside/App/SampleData.swift`
+- `Freeside/App/FreesideApp.swift`
+- `Freeside/Engine/kexploit/nonce_probe.m`
+- `Freeside/Engine/Freeside-Bridging-Header.h`
+- `Freeside/App/Problem.swift`
+- `README.md`, `DESIGN.md`, `docs/RESEARCH.md`
+
+## Suggested architecture
+
+- New `Freeside/AppleID/` (or `Freeside/Signing/`) folder for:
+  - Apple account/auth client
+  - Anisette provider/adapter
+  - developer portal client (teams, certificates, devices, bundle IDs/App IDs, profiles)
+  - keychain/session store
+  - profile creation service (pure async, testable, no SwiftUI)
+- Use `URLSession`; keep credentials out of `DeviceService` and engine logs.
+- Add a small state/observer model (e.g. `@Observable` `AppleAccountStore`) injected via environment or singleton for Settings → Signing and OptionsPage.
+- The engine should not need to know about Apple ID. It only receives the final `.mobileprovision` file path like any other saved profile.
+- Save downloaded profiles into `Documents/SigningProfiles/<uuid>.mobileprovision` through the existing catalog so matching works immediately.
+- Use the existing certificate's public key/serial to select the matching certificate in Apple's account. If certificate creation is added, use Security.framework/CryptoKit to generate a key pair and CSR; never export private keys off-device.
+
+## Security and legal constraints
+
+- No Apple ID passwords, 2FA codes, session cookies, auth tokens, certificates, private keys, provisioning profiles or personal IDs in the repository or docs.
+- No Apple credentials in test files, logs, screenshots, crash reports or GitHub issues.
+- Keychain access for tokens; clear on Sign out and when removing the certificate.
+- Respect Apple's developer agreements and rate limits. Surface Apple's error messages as plain-language problems; put only redacted technical text in Logs.
+- Check licenses before copying SideStore/AltStore/Anisette code. Freeside is AGPL-3.0; keep attribution and license notices.
+- Do not create fake profiles or alter signed profiles locally. CoreTrust/AMFI reject them on iOS 27.
+
+## Testing checklist
+
+- Build unsigned: `bash scripts/build_unsigned_ipa.sh`; no signing assets in `build/Freeside.ipa`.
+- Unit-test profile matching for exact ID, `bundle.TEAMID`, wildcard, and no match.
+- On a real iPhone with a free/personal Apple account:
+  - Sign in with Apple ID + 2FA; wrong password and wrong code show clear errors.
+  - Create a profile for an app with no existing profile (e.g. Geometry).
+  - Confirm the profile is saved in `Documents/SigningProfiles` and selected automatically.
+  - Install/update with Use profile App ID on: Bundle ID and Signed as both show the app's matching App ID.
+  - Install/update with Use profile App ID off: app keeps its Bundle ID and still signs with its matching profile (not another app's).
+  - Verify existing Spotify + Spotify profile still works.
+  - Enter background/foreground during auth; cancel; retry; sign out.
+  - Confirm Logs and `freeside.log` contain no Apple password, 2FA code, token, cert/key or profile contents.
+- Check free-account errors: App ID limit, profile limit, device limit, expired membership. Messages must be understandable.
+- Test offline and Apple server errors.
+- Run existing flows: install, update, uninstall, waiting after restart, device access, respring via lara-f2 WebKit method.
+- Keep `build/Freeside.ipa` unsigned and update its SHA-256 in README/release notes.
+
+## Acceptance criteria
+
+1. A user with only an imported certificate can sign in to Apple inside Freeside with 2FA.
+2. For an app with no matching profile, Freeside can create and save a valid Apple-signed provisioning profile for that app.
+3. Toggling **Use profile App ID** on uses the app's matching profile for Bundle ID and signature, never another app's profile by accident.
+4. Toggling it off keeps the app's Bundle ID while using the matching profile.
+5. No credentials/certificates/profiles leak into logs, docs or the repo.
+6. Existing install, update, uninstall, progress sheets, and multi-profile matching still work.
+7. README/DESIGN/RESEARCH and screenshots explain the new Apple Account and **Create profile for this app** flow.
+
+
+## Follow-up fixes after round 35
+
+- **Start Device Access again:** pressing Start again while the engine is alive
+  now reuses it instead of running the exploit a second time. Missing `amfid`
+  and `installd` during preparation are pending, not fatal; the engine is not
+  torn down when a compatibility patch fails, so Panic still works. `forcePanic`
+  also starts the service first when the app was relaunched without kernel R/W.
+- **Logs:** the repeated `sign in: …` and `iPhone ID …` debug lines are gone
+  from new logs and filtered out of older copied logs.
+- **Design preview:** all preview states start off; the signing toggle reflects
+  only the pretend state and can be turned off; a reset row turns everything off.
