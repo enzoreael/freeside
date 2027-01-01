@@ -51,6 +51,12 @@ final class SigningProfiles {
         let places = [URL.documentsDirectory.appending(path: "signing.mobileprovision"),
                       Bundle.main.bundleURL.appending(path: "signing.mobileprovision"), Bundle.main.bundleURL.appending(path: "embedded.mobileprovision")]
         picked = places.first { FileManager.default.fileExists(atPath: $0.path) }.flatMap { try? Data(contentsOf: $0) }.flatMap { try? ProfileFile($0) }
+            .flatMap { file in
+                // A profile that came with Freeside or was picked before may belong to an older certificate.
+                guard (file.expires ?? .distantFuture) > .now else { return nil }
+                guard let certificate else { return file }
+                return file.certificates.contains(certificate) ? file : nil
+            }
     }
 
     /// The team behind the ID of an app. Empty while nobody knows it.
@@ -354,25 +360,61 @@ final class AppleAccount {
         await refresh(now: true)
     }
 
-    /// Creates a development certificate for this Apple ID directly on the iPhone.
-    /// Works with a free Apple ID; Apple allows a limited number of certificates at a time.
-    func makeCertificate(step: @escaping @MainActor @Sendable (Int) async -> Void = { _ in }) async throws {
-        guard !Samples.isOn else {
-            for index in 0..<3 {
-                try? await Task.sleep(for: .milliseconds(500))
-                await step(index)
-            }
-            NotificationCenter.default.post(name: .signingIdentityChanged, object: nil)
-            return
-        }
-        guard isSignedIn else { throw AppleIDError.signedOut }
+    // MARK: Certificates
+
+    /// The ones Apple has for this account.
+    func certificates() async throws -> [DeveloperCertificate] {
+        if Samples.isOn { return Self.sampleCertificates }
         await service.use(SignInServers.shared.sources)
-        do {
-            _ = try await service.makeCertificate { index in await step(index) }
-        } catch {
-            lastError = (error as? AppleIDError)?.logText
-            throw error
+        return try await forgetting { try await service.certificates() }
+    }
+
+    /// Creates one at Apple and saves it with a new password, so Freeside signs with it from then on. `old` goes away at Apple.
+    func makeCertificate(replacing old: DeveloperCertificate?, step: @escaping @MainActor @Sendable (Int) async -> Void) async throws {
+        await step(0)
+        let request = try await Task.detached { try CertificateRequest() }.value
+        await step(1)
+        try Task.checkCancellation()
+        // From here on it counts at Apple. Whoever closes the sheet now still gets it, or it would be lost together with its key.
+        try await Task {
+            let certificate: Data
+            if Samples.isOn { certificate = try await sampleCertificate(request, old) } else {
+                await service.use(SignInServers.shared.sources)
+                certificate = try await forgetting { try await service.makeCertificate(request, replacing: old) }
+            }
+            await step(2)
+            let file = try await Task.detached { try SigningCertificate.join(certificate, request.key) }.value
+            guard SigningIdentityImport.saveP12(file.data, password: file.password) else { throw CocoaError(.fileWriteOutOfSpace) }
+            tell("certificate: created")
+        }.value
+    }
+
+    /// When Apple ended the session the screens have to know.
+    private func forgetting<T>(_ work: () async throws -> T) async throws -> T {
+        do { return try await work() } catch AppleIDError.signedOut {
+            show(nil)
+            NotificationCenter.default.post(name: .signingIdentityChanged, object: nil)
+            throw AppleIDError.signedOut
         }
+    }
+
+    private static let sampleCertificates = ["AltStore", "Sam's MacBook Pro"].map {
+        DeveloperCertificate(id: $0, name: "Apple Development: Sam Carter", machine: $0, content: nil)
+    }
+
+    /// Made up, but a real one that opens. "-certificates full" shows what happens when there is no room, "none" fails.
+    private func sampleCertificate(_ request: CertificateRequest, _ old: DeveloperCertificate?) async throws -> Data {
+        try await Task.sleep(for: .milliseconds(900))
+        switch UserDefaults.standard.string(forKey: "certificates") {
+        case "full" where old == nil: throw AppleIDError.tooManyCertificates
+        case "none": throw AppleIDError.busy
+        default: break
+        }
+        #if DEBUG
+        return try request.signedByItself(name: "Apple Development: \(shownName)")
+        #else
+        throw AppleIDError.signedOut
+        #endif
     }
 
     func finish(_ email: String, code: String) async throws(Problem) {

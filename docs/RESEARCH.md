@@ -262,23 +262,36 @@ matching the iLoader 2.4.9 / isideload 1.0.4 fix.
 
 ## Certificate creation and export (1.0.1)
 
-`AppleIDService.makeCertificate` generates an RSA 2048 key and PKCS#10 CSR on
-the iPhone (`CertificateRequest`), submits it through
-`DeveloperPortal.add` (`ios/submitDevelopmentCSR.action`), waits for the new
-certificate to appear in the team list and saves the pair as
-`Documents/signing_key.pem` + `Documents/signing_cert.pem`. A stale
-`signing.p12` is removed first so `SigningIdentityStatus` and the signer read
-the new pair. The certificate limit (`3250` / `7460` from Apple) maps to
-`Problem.certificateLimit`.
+`CertificateSheet` is the single sheet for creating, adding, showing and saving
+the signing certificate from both Signing and Account. Creating a certificate
+runs `AppleAccount.makeCertificate` → `AppleIDService.makeCertificate`
+(`Freeside/AppleID/`):
+`CertificateRequest` makes an RSA 2048 key and PKCS#10 CSR on the iPhone,
+`DeveloperPortal.add` submits it (`ios/submitDevelopmentCSR.action`) and polls
+the team certificate list for the certificate whose public key matches the
+request. The sheet then joins the certificate and key with `PKCS12.make`
+(Triple DES + SHA-1, read by iOS, OpenSSL and LibreSSL), verifies the result
+with `SecPKCS12Import`, and saves `Documents/signing.p12` and
+`Documents/signing_p12_password` through the transactional
+`SigningIdentityImport.saveP12`. A saved certificate is used right away and
+the sheet shows its password and offers **Save a copy** through the system
+file exporter.
 
-For export, an imported `.p12` is copied with its stored password.
-Certificates that only exist as PEM are packaged into a password-protected
-PKCS#12 by the small OpenSSL bridge in
-`Freeside/AppleID/CertificateP12.m` (`PEM_read_bio_X509`,
-`PEM_read_bio_PrivateKey`, `PKCS12_create`, `i2d_PKCS12`) using the libcrypto
-already linked for zsign. The file is written to `Documents/Freeside.p12` and
-offered through the system share sheet; the password is shown and copyable.
-Import uses `SecPKCS12Import` to validate the file before saving.
+When Apple reports no room for another certificate (`3250` with a limit
+message or `7460`), the sheet lists the certificates already on the account
+and lets the person choose exactly which one to revoke before creating the
+new one; Freeside never revokes one by itself. `DeveloperCertificate` keeps
+Apple's `machineName` so the list is readable. `SigningProfileCatalog` /
+`SigningProfiles` only keep profiles that match the current certificate, so a
+profile for the old certificate is not reused after creating a new one.
+
+Adding a file accepts `.p12` or PEM certificate and key files (together or one
+after the other), detected by content rather than extension. `CertificateFile`
+parses DER/PEM certificate, PKCS#1 or PKCS#8 key, and `.p12`; the password, key
+match and expiry are checked with `SigningCertificate.open`, `belongs` and
+`hasExpired` before `saveP12` replaces anything. If saving fails, the old
+`.p12` and its password are restored. A `.p12` that does not open now shows
+**Add it again** in Signing instead of a false **Added**.
 
 ## Clearing app data and keychain login
 

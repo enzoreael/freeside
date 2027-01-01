@@ -18,6 +18,9 @@ struct ProfileFlow: View {
     /// Hands over the App ID it was, once the profile is there. Empty for the app's own.
     var use: (String) -> Void = { _ in }
     var then: (() -> Void)?
+    /// Without an app: what signing in is good for, and what goes on after it. Else the sheet closes.
+    private var reason = "Then Freeside can create profiles for you"
+    private var signedIn: (() -> Void)?
 
     @Environment(AppLibrary.self) private var library
     @Environment(LogStore.self) private var log
@@ -54,6 +57,12 @@ struct ProfileFlow: View {
         let account = AppleAccount.shared
         let isStuck = app.map { account.cost(of: SigningProfiles.shared.appID(for: $0)) == .tooMuch } ?? false
         _stage = State(initialValue: startsChoosing ? .choose : app == nil ? .signIn : !isSure || isStuck ? .intro : !account.isSignedIn ? .signIn : Pairing.shared.isKnown ? .create : .pair)
+    }
+
+    /// Only signing in, for something that needs no profile.
+    init(app: AppItem?, reason: String, signedIn: @escaping () -> Void) {
+        self.init(app: app)
+        (self.reason, self.signedIn) = (reason, signedIn)
     }
 
     /// Apple writes the iPhone into the profile, so it has to be known before.
@@ -228,7 +237,7 @@ struct ProfileFlow: View {
 
     private var signIn: some View {
         VStack(spacing: 20) {
-            header("Sign in with Apple ID", triesAnother ? "Trying another way" : app.map { "Apple creates a profile for \($0.shownName)" } ?? "Then Freeside can create profiles for you")
+            header("Sign in with Apple ID", triesAnother ? "Trying another way" : app.map { "Apple creates a profile for \($0.shownName)" } ?? reason)
             VStack(spacing: 0) {
                 TextField("Email", text: $email, prompt: Text("Email").foregroundStyle(Palette.faint))
                     .style(.row)
@@ -339,6 +348,7 @@ struct ProfileFlow: View {
     private func goOn() {
         password = ""
         guard app != nil else {
+            if let signedIn { return signedIn() }
             // Everything else comes from Apple, this is the one thing that is still missing.
             if Pairing.shared.isKnown { return dismiss() }
             return withAnimation(Motion.glide) { stage = .pair }

@@ -5,17 +5,19 @@
 > **Branch and release state**
 > - Work is on local branch `apple-id-jan-2027`, based on public `main` (`9750b49`, tested 1.0.0). Public `main`, tag `v1.0.0` and the GitHub Release still point to the previous tested 1.0.0 IPA.
 > - Do not merge or publish 1.0.1 until the checks below pass. Keep history at one commit when publishing (amend/squash), update the tag/release, and upload only the unsigned `Freeside.ipa` (no sha256 asset).
-> - Version is `1.0.1` build `2` (`MARKETING_VERSION = 1.0.1`, `CURRENT_PROJECT_VERSION = 2`).
+> - Version is `1.0.1` build `3` (`MARKETING_VERSION = 1.0.1`, `CURRENT_PROJECT_VERSION = 3`).
 >
 > **Implemented on this branch**
 > - **Apple ID sign-in fix for January 2027:** uses serial `C02000010000`, migrates a saved identity from the old serial and re-provisions once, sends the current macOS client identity (`MacBookPro17,1`, `Mac OS X;27.2.1;26B131`, `com.apple.akd/1.0`, `akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0`), `X-Xcode-Version: 27.0 (27A5218g)` and `capp: Xcode` in `cpd`. User confirmed sign-in works with the new headers on device.
-> - **Certificate export/import on Account:** export copies the stored `.p12` with its password, or packages a PEM certificate and key into a new password-protected `.p12` using OpenSSL `PKCS12_create` in `Freeside/AppleID/CertificateP12.m`; it writes `Documents/Freeside.p12`, shows the password and opens the share sheet. Import picks a `.p12`, asks for its password and saves it.
-> - **Create certificate with Apple ID:** when no certificate is added, both **Signing** and **Account** show **Create certificate** next to **Import certificate**. `CertificateCreationSheet` runs `AppleAccount.makeCertificate` → `AppleIDService.makeCertificate` → local CSR → `DeveloperPortal.add` → `SigningCertificate.save` (writes fsynced PEM key/cert, removes stale `.p12`, posts `.signingIdentityChanged`). Apple's certificate limit maps to `Problem.certificateLimit`. Works with a free Apple ID; it never revokes existing certificates.
-> - README updated for 1.0.1; project version is 1.0.1 build 2.
+> - **One certificate sheet on Signing and Account:** `CertificateSheet` and `CertificateCard` replace the old create/import pop-ups. **Create with Apple ID**, **Add a file** and **Your certificate** all stay on one sheet with the file picker on top, so no pop-up waits for another one.
+> - **Create certificate with Apple ID:** `AppleAccount.makeCertificate` makes the key and CSR on the iPhone, `DeveloperPortal.add` submits it and polls for the certificate by public key, and `SigningCertificate.join` saves `Documents/signing.p12` plus `signing_p12_password` using the pure Swift `PKCS12` writer (`Freeside/AppleID/PKCS12.swift`). The sheet shows the password with **Copy** and **Save a copy** (system file exporter). If Apple has no room (`3250` limit / `7460`), the sheet lists the certificates on the account and only revokes the one the user chooses via `DeveloperPortal.revoke`. Never revokes by itself.
+> - **Adding a certificate is checked first:** `.p12` or PEM certificate + key (together or one after another) are read by content in `CertificateFile`; password, key match and expiry are checked with `SigningCertificate.open` / `belongs` / `hasExpired` before `SigningIdentityImport.saveP12` replaces anything. A failed save restores the old `.p12` and password. A `.p12` that does not open shows **Add it again** in Signing.
+> - **Profiles follow the certificate:** `SigningProfiles.refresh` drops picked/bundled profiles that do not contain the current certificate, so a profile made for an old certificate is not reused after creating a new one. The old OpenSSL export bridge (`CertificateP12.m`, `CertificateExport.swift`, `CertificateCreation.swift`) was removed.
+> - Sign-in keeps the January 2027 serial/header fix; `DeveloperPortal` kept the working 2027 headers and only gained the certificate changes (`machine`, `isFull`, `revoke`, empty DELETE response). README, DESIGN and RESEARCH are updated for 1.0.1; project version is 1.0.1 build 3.
 >
 > **Device and testing state**
 > - Freeside 1.0.1 test build is installed on the connected iPhone 13 Pro through iLoader 2.4.9 signed in with the user's intended account. iLoader is the way to update Freeside itself: **Import IPA** with the unsigned test build; iLoader signs it with the signed-in Apple ID.
-> - Test IPA on the developer Mac Desktop: `Freeside-1.0.1-test.ipa` (SHA-256 `052f2d79ace21a7381fafc3cb8e2ba0a07d0e08248d71ad444e52f9645f2f578`). Older 1.0.0 test IPA: `Freeside-jan2027-test.ipa` (`2d85ce0d…`). Do not commit IPAs or signing assets.
+> - Current test IPA on the developer Mac Desktop: `Freeside-1.0.1-build3.ipa` (SHA-256 `25ac900619bb2cbb9997b8672e262d536baaf62ac4f483611c1e9a83f420f4a2`), installed on the iPhone 13 Pro through iLoader on 1 January 2027. Earlier 1.0.1 test IPA: `Freeside-1.0.1.ipa` (`16e5ded0…`). Older 1.0.0 test IPA: `Freeside-jan2027-test.ipa` (`2d85ce0d…`). Do not commit IPAs or signing assets.
 > - `devicectl device info apps` may not list Freeside on the 13 Pro; `ideviceinstaller -u <udid> list` does.
 >
 > **Still to test before publishing 1.0.1**
@@ -107,7 +109,7 @@ Do not redo these; build on them.
   - `zsign` embeds the selected profile, signs all nested bundles/extensions, and installs via `MobileInstallation`.
 - App build:
   - `bash scripts/build_unsigned_ipa.sh` writes `build/Freeside.ipa`.
-  - Final unsigned IPA must remain version `1.0.1` build `2`, bundle `com.freeside.app`, no signing assets in the IPA.
+  - Final unsigned IPA must remain version `1.0.1` build `3`, bundle `com.freeside.app`, no signing assets in the IPA.
 
 ## What to add
 

@@ -81,7 +81,7 @@ Simple first. Show what matters and nothing else.
 | Path | Contents |
 | --- | --- |
 | `Freeside/App/FreesideApp.swift` | Tabs, sheet routing, launch and scene lifecycle, share and signing callbacks |
-| `Freeside/AppleID/` | Apple ID sign-in, Anisette, SRP, developer portal, profiles, certificate CSR/save/export and PKCS#12 bridge |
+| `Freeside/AppleID/` | Apple ID sign-in, Anisette, SRP, developer portal, profiles, certificate CSR/join and PKCS#12 writer |
 | `Freeside/App/AppLibrary.swift` | Installed, saved, pending update and archived IPA state, remembered install options, real device reload |
 | `Freeside/App/Device.swift` | Device access, profile and compatibility status, two-strike access failure |
 | `Freeside/App/DeviceService.swift` | Engine wrapper: prepare, install, uninstall, apps, IPA info, open, respring, panic, lifecycle |
@@ -195,7 +195,12 @@ Simple first. Show what matters and nothing else.
 - Signing (`SigningIdentityPage`) has a real certificate password check
   (`SecPKCS12Import`). A SideStore/AltStore callback without a certificate shows
   **No certificate came back**, a wrong password shows **Wrong password**, and
-  problems open as `Popup`s on the page.
+  problems open as `Popup`s on the page. `CertificateCard` opens the single
+  `CertificateSheet` for creating a certificate with Apple ID, adding a
+  `.p12`/PEM pair, or showing the password and saving a copy; the same card is
+  on Account. If Apple has no room for another certificate the sheet lists them
+  and revokes only the chosen one. Added files are checked for password, key
+  match and expiry before saving, and a failed save keeps the old certificate.
 - Debug builds have DirectScreen launch arguments (`-screen signing`,
   `-screen app:Ridge`, `-screen options:Dune`, `-sheet start`,
   `-fails profileMismatch`, and so on).

@@ -228,6 +228,9 @@ enum SigningProblem: Hashable {
     case unreadable, notSaved
     case wrongCertificateFile, wrongProfileFile
     case wrongPassword
+    /// Only the certificate is in the file, or the key belongs to another one.
+    case noKey, wrongKey
+    case expired
 
     var title: String {
         switch self {
@@ -237,7 +240,10 @@ enum SigningProblem: Hashable {
         case .notSaved: "That couldn't be saved"
         case .wrongCertificateFile: "That isn't a certificate"
         case .wrongProfileFile: "That isn't a profile"
-        case .wrongPassword: "Wrong password"
+        case .wrongPassword: "Wrong password so try again"
+        case .noKey: "That file has no key in it"
+        case .wrongKey: "That key belongs to another certificate"
+        case .expired: "That certificate has expired"
         }
     }
 
@@ -250,6 +256,9 @@ enum SigningProblem: Hashable {
         case .wrongCertificateFile: "Pick a file that ends in .p12 or .pem or .key"
         case .wrongProfileFile: "Pick a file that ends in .mobileprovision"
         case .wrongPassword: "Check it where you exported the certificate and try again"
+        case .noKey: "Export it again together with its key"
+        case .wrongKey: "Pick the two files that came together"
+        case .expired: "Create a new one or pick another file"
         }
     }
 }

@@ -6,7 +6,7 @@ import Foundation
 nonisolated enum Samples {
     static let isOn: Bool = {
         #if DEBUG
-        let arguments = ["-sample-account", "-apple-id", "-apple-name", "-app-ids-left", "-paid", "-servers", "-pairing", "-signing-ready", "-signing-preview"]
+        let arguments = ["-sample-account", "-apple-id", "-apple-name", "-app-ids-left", "-paid", "-servers", "-pairing", "-certificates", "-signing-ready", "-signing-preview"]
         return ProcessInfo.processInfo.arguments.contains(where: arguments.contains)
         #else
         return false

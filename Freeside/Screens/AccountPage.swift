@@ -1,6 +1,4 @@
 import SwiftUI
-import UIKit
-import UniformTypeIdentifiers
 
 /// Everything about the Apple ID in one place: who is signed in, App IDs, profiles, and signing out.
 /// Signed out there is only the way to sign in. Nobody needs it to install apps.
@@ -20,11 +18,7 @@ struct AccountPage: View {
     @State private var creating: AppItem?
     @State private var popup: Popup?
     @State private var gone: Gone?
-    @State private var certReady = SigningIdentityStatus.current().certReady
-    @State private var isImportingCertificate = false
-    @State private var isSigningInForCertificate = false
-    @State private var isCreatingCertificate = false
-    @State private var exported: ExportedCertificate?
+    @State private var certificate: CertificateSheet.Start?
 
     /// Installed or saved, and without a profile of their own.
     private var without: [AppItem] { library.apps.filter { $0.canBeChanged && profiles.match($0) == nil } }
@@ -32,9 +26,9 @@ struct AccountPage: View {
     var body: some View {
         VStack(spacing: 22) {
             if let email = account.email { signedIn(email) } else { signedOut }
+            CertificateCard(sheet: $certificate)
             if account.isSignedIn { profileList }
             phone
-            certificateCard
             GroupCard(title: "Signing in") {
                 NavigationLink { ServersPage() } label: { link("server", "Sign-in servers", SignInServers.shared.chosenName) }
                     .buttonStyle(Pressable())
@@ -50,118 +44,10 @@ struct AccountPage: View {
         .task(id: account.email) { await account.refresh() }
         .popup($popup)
         .undoBar(gone) { gone = nil }
-        .fileImporter(isPresented: $isImportingCertificate, allowedContentTypes: [.data]) { handleCertificateImport($0) }
-        .sheet(item: $exported) { CertificateExportSheet(exported: $0) }
-        .sheet(isPresented: $isSigningInForCertificate, onDismiss: finishCertificateSignIn) { ProfileSheet(app: nil) }
-        .sheet(isPresented: $isCreatingCertificate) {
-            CertificateCreationSheet {
-                certReady = true
-                gone = Gone(text: "Certificate created", isGood: true)
-            }
-        }
-        .onAppear { certReady = SigningIdentityStatus.current().certReady }
-        .onReceive(NotificationCenter.default.publisher(for: .signingIdentityChanged)) { _ in
-            certReady = SigningIdentityStatus.current().certReady
-        }
         .sheet(isPresented: $isSigningIn, onDismiss: finishSigningIn) { ProfileSheet(app: app, isSure: true) { made = $0 } }
         .sheet(isPresented: $isPairing, onDismiss: { if pairing.isKnown, pairing.hasFile { gone = Gone(text: "Freeside knows this iPhone now", isGood: true) } }) { PairingSheet() }
         .sheet(item: $creating, onDismiss: offerNewProfile) { app in
             ProfileSheet(app: app) { made = $0 }.onAppear { (last, made) = (app, nil) }
-        }
-    }
-
-    // MARK: Certificate
-
-    /// Export the signing certificate as a .p12 with the password that opens it, or import one from Files.
-    private var certificateCard: some View {
-        GroupCard(title: "Certificate") {
-            if certReady {
-                Button { exportCertificate() } label: {
-                    Row(icon: "key", title: "Export certificate", line: "Save your .p12 file and password") { Chevron() }
-                }
-                .buttonStyle(Pressable())
-            } else {
-                Button { createCertificate() } label: {
-                    Row(icon: "apple", title: "Create certificate", line: "With your Apple ID — free accounts work") { Chevron() }
-                }
-                .buttonStyle(Pressable())
-            }
-            Button { isImportingCertificate = true } label: {
-                Row(icon: "key", title: "Import certificate", line: "Pick a .p12 and type its password") { Chevron() }
-            }
-            .buttonStyle(Pressable())
-        }
-    }
-
-    private func createCertificate() {
-        if account.isSignedIn { isCreatingCertificate = true }
-        else { isSigningInForCertificate = true }
-    }
-
-    private func finishCertificateSignIn() {
-        guard account.isSignedIn else { return }
-        Task {
-            try? await Task.sleep(for: .milliseconds(450))
-            isCreatingCertificate = true
-        }
-    }
-
-    private func exportCertificate() {
-        do {
-            let made = try CertificateExport.make()
-            let url = try CertificateExport.write(made.data)
-            exported = ExportedCertificate(url: url, password: made.password)
-        } catch let failure as CertificateExport.Failure {
-            show(.problem(failure.title, failure.text))
-        } catch {
-            show(.problem("Couldn't export certificate", "Try again"))
-        }
-    }
-
-    private func handleCertificateImport(_ result: Result<URL, Error>) {
-        switch result {
-        case .failure:
-            show(.problem(SigningProblem.unreadable.title, SigningProblem.unreadable.text))
-        case .success(let url):
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url) else {
-                show(.problem(SigningProblem.unreadable.title, SigningProblem.unreadable.text))
-                return
-            }
-            let ext = url.pathExtension.lowercased()
-            guard ext == "p12" || ext == "pfx" || data.starts(with: [0x30, 0x82]) else {
-                show(.problem(SigningProblem.wrongCertificateFile.title, SigningProblem.wrongCertificateFile.text))
-                return
-            }
-            show(Popup(
-                icon: "key", color: Palette.steel, title: "Certificate password",
-                text: "Type the password that came with \(url.lastPathComponent)",
-                field: .init(prompt: "Password", done: "Import certificate") { password in
-                    importP12(data, name: url.lastPathComponent, password: password)
-                }
-            ))
-        }
-    }
-
-    private func importP12(_ data: Data, name: String, password: String) {
-        guard SigningIdentityImport.validate(data, password: password) else {
-            show(.problem(SigningProblem.wrongPassword.title, SigningProblem.wrongPassword.text))
-            return
-        }
-        guard SigningIdentityImport.saveP12(data, password: password) else {
-            show(.problem(SigningProblem.notSaved.title, SigningProblem.notSaved.text))
-            return
-        }
-        certReady = true
-        gone = Gone(text: "Certificate imported", isGood: true)
-    }
-
-    /// Waits until the picker or the password sheet has gone, or the next pop-up would not open.
-    private func show(_ popup: Popup) {
-        Task {
-            try? await Task.sleep(for: .milliseconds(450))
-            self.popup = popup
         }
     }
 
@@ -321,50 +207,6 @@ struct AccountPage: View {
             return
         }
         gone = Gone(text: "\(app.shownName) has its profile", isGood: true, button: "Use it") { library.use(true, profileOf: app) }
-    }
-}
-
-/// The exported .p12, its password, and the system share sheet for saving it to Files.
-private struct CertificateExportSheet: View {
-    let exported: ExportedCertificate
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        FittedSheet {
-            VStack(spacing: 22) {
-                SheetHeader(picture: .icon("key", Palette.steel), title: "Certificate ready",
-                            text: "Save \(exported.url.lastPathComponent) and keep the password safe")
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Password").font(.footnote).foregroundStyle(Palette.faint)
-                    Text(exported.password.isEmpty ? "No password" : exported.password)
-                        .font(.body.monospaced()).foregroundStyle(Palette.ink)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .softBox()
-
-                VStack(spacing: 8) {
-                    ShareLink(item: exported.url) {
-                        HStack(spacing: 8) {
-                            Icon("share", size: 20)
-                            Text("Save or share .p12").font(.body.weight(.semibold))
-                        }
-                        .foregroundStyle(Palette.onInk)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(Palette.ink)
-                    .controlSize(.large)
-                    Pill(title: "Copy password", icon: "copy", wide: true) {
-                        UIPasteboard.general.string = exported.password
-                    }
-                    QuietButton(title: "Done") { dismiss() }
-                }
-            }
-        }
     }
 }
 
