@@ -260,6 +260,26 @@ re-provisions them, and sends the current macOS client identity
 `akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0`) plus `capp: Xcode` in `cpd`,
 matching the iLoader 2.4.9 / isideload 1.0.4 fix.
 
+## Certificate creation and export (1.0.1)
+
+`AppleIDService.makeCertificate` generates an RSA 2048 key and PKCS#10 CSR on
+the iPhone (`CertificateRequest`), submits it through
+`DeveloperPortal.add` (`ios/submitDevelopmentCSR.action`), waits for the new
+certificate to appear in the team list and saves the pair as
+`Documents/signing_key.pem` + `Documents/signing_cert.pem`. A stale
+`signing.p12` is removed first so `SigningIdentityStatus` and the signer read
+the new pair. The certificate limit (`3250` / `7460` from Apple) maps to
+`Problem.certificateLimit`.
+
+For export, an imported `.p12` is copied with its stored password.
+Certificates that only exist as PEM are packaged into a password-protected
+PKCS#12 by the small OpenSSL bridge in
+`Freeside/AppleID/CertificateP12.m` (`PEM_read_bio_X509`,
+`PEM_read_bio_PrivateKey`, `PKCS12_create`, `i2d_PKCS12`) using the libcrypto
+already linked for zsign. The file is written to `Documents/Freeside.p12` and
+offered through the system share sheet; the password is shown and copyable.
+Import uses `SecPKCS12Import` to validate the file before saving.
+
 ## Clearing app data and keychain login
 
 Freeside's **Clear all data** stops the app and its extensions, empties the

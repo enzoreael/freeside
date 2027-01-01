@@ -81,6 +81,7 @@ Simple first. Show what matters and nothing else.
 | Path | Contents |
 | --- | --- |
 | `Freeside/App/FreesideApp.swift` | Tabs, sheet routing, launch and scene lifecycle, share and signing callbacks |
+| `Freeside/AppleID/` | Apple ID sign-in, Anisette, SRP, developer portal, profiles, certificate CSR/save/export and PKCS#12 bridge |
 | `Freeside/App/AppLibrary.swift` | Installed, saved, pending update and archived IPA state, remembered install options, real device reload |
 | `Freeside/App/Device.swift` | Device access, profile and compatibility status, two-strike access failure |
 | `Freeside/App/DeviceService.swift` | Engine wrapper: prepare, install, uninstall, apps, IPA info, open, respring, panic, lifecycle |
@@ -90,7 +91,7 @@ Simple first. Show what matters and nothing else.
 | `Freeside/App/TweakFiles.swift` | Saved tweaks in Documents/Tweaks: add, list, size, move aside and undo delete |
 | `Freeside/Sources/` | Source model, AltStore reader with screenshots and release metadata, starter sources, saved catalogs |
 | `Freeside/DesignSystem/` | Colors, type, steel gradient, swallow, rows, flat cards, glass sheets, pop-ups, info sheets, app details, progress sheets, blur and picture loader |
-| `Freeside/Screens/` | Home, Apps, Sources, Signing, Settings, Logs, Tweaks, app and options pages, and add/install/verify/update sheets |
+| `Freeside/Screens/` | Home, Apps, Sources, Signing, Account, Settings, Logs, Tweaks, app and options pages, and add/install/verify/update/certificate sheets |
 | `Freeside/Engine/` | Local service engine and signed offset profile fallback |
 
 ## Library flow

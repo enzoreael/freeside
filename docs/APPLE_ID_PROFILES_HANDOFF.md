@@ -1,5 +1,35 @@
 # Handoff: create provisioning profiles inside Freeside with the user's Apple ID
 
+> **Current handoff — 1 January 2027 (Freeside 1.0.1 test build)**
+>
+> **Branch and release state**
+> - Work is on local branch `apple-id-jan-2027`, based on public `main` (`9750b49`, tested 1.0.0). Public `main`, tag `v1.0.0` and the GitHub Release still point to the previous tested 1.0.0 IPA.
+> - Do not merge or publish 1.0.1 until the checks below pass. Keep history at one commit when publishing (amend/squash), update the tag/release, and upload only the unsigned `Freeside.ipa` (no sha256 asset).
+> - Version is `1.0.1` build `2` (`MARKETING_VERSION = 1.0.1`, `CURRENT_PROJECT_VERSION = 2`).
+>
+> **Implemented on this branch**
+> - **Apple ID sign-in fix for January 2027:** uses serial `C02000010000`, migrates a saved identity from the old serial and re-provisions once, sends the current macOS client identity (`MacBookPro17,1`, `Mac OS X;27.2.1;26B131`, `com.apple.akd/1.0`, `akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0`), `X-Xcode-Version: 27.0 (27A5218g)` and `capp: Xcode` in `cpd`. User confirmed sign-in works with the new headers on device.
+> - **Certificate export/import on Account:** export copies the stored `.p12` with its password, or packages a PEM certificate and key into a new password-protected `.p12` using OpenSSL `PKCS12_create` in `Freeside/AppleID/CertificateP12.m`; it writes `Documents/Freeside.p12`, shows the password and opens the share sheet. Import picks a `.p12`, asks for its password and saves it.
+> - **Create certificate with Apple ID:** when no certificate is added, both **Signing** and **Account** show **Create certificate** next to **Import certificate**. `CertificateCreationSheet` runs `AppleAccount.makeCertificate` → `AppleIDService.makeCertificate` → local CSR → `DeveloperPortal.add` → `SigningCertificate.save` (writes fsynced PEM key/cert, removes stale `.p12`, posts `.signingIdentityChanged`). Apple's certificate limit maps to `Problem.certificateLimit`. Works with a free Apple ID; it never revokes existing certificates.
+> - README updated for 1.0.1; project version is 1.0.1 build 2.
+>
+> **Device and testing state**
+> - Freeside 1.0.1 test build is installed on the connected iPhone 13 Pro through iLoader 2.4.9 signed in with the user's intended account. iLoader is the way to update Freeside itself: **Import IPA** with the unsigned test build; iLoader signs it with the signed-in Apple ID.
+> - Test IPA on the developer Mac Desktop: `Freeside-1.0.1-test.ipa` (SHA-256 `052f2d79ace21a7381fafc3cb8e2ba0a07d0e08248d71ad444e52f9645f2f578`). Older 1.0.0 test IPA: `Freeside-jan2027-test.ipa` (`2d85ce0d…`). Do not commit IPAs or signing assets.
+> - `devicectl device info apps` may not list Freeside on the 13 Pro; `ideviceinstaller -u <udid> list` does.
+>
+> **Still to test before publishing 1.0.1**
+> - Sign in with a free Apple ID inside Freeside 1.0.1, tap **Create certificate**, confirm the certificate becomes Added, then create a profile and install an app with it.
+> - Export the newly created certificate from **Account**, re-import it with its password, and confirm it validates.
+> - Check error paths: wrong/expired code, certificate limit, offline, missing profile fallback.
+> - After those pass: update release notes, squash the branch into one commit on `main`, move tag `v1.0.1`, upload only the unsigned IPA, and verify no signing assets or personal identifiers are inside.
+>
+> **Existing open checks**
+> - Pairing has been tested against the Python stand-in and in the simulator, not yet through the real iPhone Settings pairing flow.
+> - Respring still needs device confirmation after the lara-f2 WebKit implementation.
+> - Clear-all data clears files plus shared/exclusive keychain items via the injected shim on next launch; final verification for apps that restore credentials from cloud/shared backups is still pending (see `docs/RESEARCH.md`).
+
+
 ## The problem in plain words
 
 Freeside can already sign apps, keep several provisioning profiles, and automatically match an app to the profile whose App ID belongs to it. What it cannot do yet is **create a new provisioning profile when no matching profile exists**.
@@ -13,7 +43,7 @@ The **Use profile App ID** toggle only works when the profile belongs to that ap
 
 The goal: let Freeside sign in to the user's Apple account on-device, create/find the App ID and provisioning profile for an app's Bundle ID, save it in `Documents/SigningProfiles`, and automatically use it.
 
-## Status (current)
+## Status (historical port notes)
 
 The design prototype's round 31 Apple ID code has been ported into the real app under `Freeside/AppleID/`:
 real SRP sign-in, 2FA, Anisette server rotation (jkcoxson first), teams, certificates, devices, App IDs, profiles and Keychain storage.
@@ -77,7 +107,7 @@ Do not redo these; build on them.
   - `zsign` embeds the selected profile, signs all nested bundles/extensions, and installs via `MobileInstallation`.
 - App build:
   - `bash scripts/build_unsigned_ipa.sh` writes `build/Freeside.ipa`.
-  - Final unsigned IPA must remain version `1.0.0` build `1`, bundle `com.freeside.app`, no signing assets in the IPA.
+  - Final unsigned IPA must remain version `1.0.1` build `2`, bundle `com.freeside.app`, no signing assets in the IPA.
 
 ## What to add
 
