@@ -50,12 +50,13 @@ final class SigningProfiles {
         }
         let places = [URL.documentsDirectory.appending(path: "signing.mobileprovision"),
                       Bundle.main.bundleURL.appending(path: "signing.mobileprovision"), Bundle.main.bundleURL.appending(path: "embedded.mobileprovision")]
+        // The profile that came with Freeside or was picked is the default
+        // fallback when an app has no profile of its own. Apple ID profiles
+        // created for other apps must never replace that default.
         picked = places.first { FileManager.default.fileExists(atPath: $0.path) }.flatMap { try? Data(contentsOf: $0) }.flatMap { try? ProfileFile($0) }
             .flatMap { file in
-                // A profile that came with Freeside or was picked before may belong to an older certificate.
                 guard (file.expires ?? .distantFuture) > .now else { return nil }
-                guard let certificate else { return file }
-                return file.certificates.contains(certificate) ? file : nil
+                return file
             }
     }
 

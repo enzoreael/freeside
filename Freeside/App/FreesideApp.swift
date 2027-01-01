@@ -221,6 +221,7 @@ struct RootView: View {
             do {
                 if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
                 try fm.copyItem(at: url, to: dest)
+                syncFileToDisk(dest)
             } catch {
                 log.add("Couldn't copy the shared IPA", .error)
                 return

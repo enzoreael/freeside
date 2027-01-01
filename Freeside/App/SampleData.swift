@@ -200,6 +200,8 @@ struct AppItem: Identifiable, Hashable, Codable {
     var download: String?
     /// Local IPA path, when chosen from Files or downloaded.
     var localPath: String?
+    /// Installed bundle this install replaces under a new Bundle ID. Not saved.
+    var replacesBundle: String?
     /// Installed bundle path, when listed from the device.
     var bundlePath: String?
     /// When the IPA was added to the library.

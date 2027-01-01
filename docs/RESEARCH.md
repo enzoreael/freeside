@@ -38,23 +38,27 @@ engine or by the lara-f2 / lara-nonce base it builds on.
   - When the cached set exists, `ds_free_bypass` lowers its `used` count from
     3 to 2 so the limit check in
     `_onQueue_addReferenceForApplicationIdentifier:bundle:error:` passes.
-  - When the cache is empty (for example right after an uninstall), Freeside
-    temporarily removes the xattr from its own bundle, the only app bundle the
-    app sandbox allows it to modify. The bundle's APFS fsnode owner is changed
-    to mobile in memory through the kernel R/W engine while the xattr is
-    removed and restored; the process credentials are never touched. With
-    Freeside's identifier hidden at most two validated identifiers remain for
-    installd's lazy discovery, the new app is accepted and the xattr is put
-    back right after the install.
+  - When the cache is empty (for example right after an uninstall or a
+    reboot), Freeside hides free-profile identifiers from installed bundles
+    until at most two distinct validated identifiers remain for installd's
+    lazy discovery, then restores the xattrs after the install. Removing the
+    xattr from another app's bundle requires more than the sandbox escape:
+    `removexattr` still fails with `EPERM` when the bundle directory has
+    restrictive APFS flags or mode bits. Freeside therefore temporarily edits
+    the bundle's APFS fsnode through the kernel R/W engine — owner to mobile,
+    mode `0755`, and clears `UF_IMMUTABLE`/`SF_IMMUTABLE`/`UF_APPEND`/
+    `SF_APPEND`/`UF_DATAVAULT`/`SF_RESTRICTED`, `internal_flags` and
+    `ino_flags_ext` — removes the xattr (with a sandbox path-token fallback if
+    still denied), and restores the original fsnode metadata immediately. The
+    process credentials are never touched. A failed app is skipped and the
+    loop continues to other identifiers, so four or more sideloaded apps are
+    handled as well. The same metadata prepare/restore path is used when the
+    xattr is put back after the install.
   - Do not patch installd's executable code: iOS 27's TXM kills installd with
     a codesigning `Invalid Page` fault as soon as a modified text page runs
     (and the modified shared-cache page keeps crashing installd after a
     restart until the phone reboots). Do not mutate `ucred` uid fields or the
     `l_sandbox` pointer either; both panicked the kernel on iOS 27.
-  - The sandbox blocks writes to other apps' bundles, so if more than three
-    distinct validated identifiers exist while the tracker cache is empty,
-    only Freeside's own identifier can be hidden; the normal three-app state
-    and the cached-set path are fully handled.
   - The expiry preference is written for every profile UUID Freeside might
     use.
 - **Runtime app-group and App ID shim.** A dylib injected into target apps

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Darwin
 
 /// Apps on this iPhone, read from the system application list, the library of
 /// IPA files kept for later, and newer builds waiting to be installed.
@@ -361,6 +362,7 @@ final class AppLibrary {
         var marks = sideloadedIDs
         marks.insert(bundleID)
         defaults.set(Array(marks), forKey: Self.sideloadedKey)
+        defaults.synchronize()
     }
 
     /// Finishes a successful install or update. `source` is the IPA that was
@@ -388,6 +390,11 @@ final class AppLibrary {
             if let ipaPath, FileManager.default.fileExists(atPath: ipaPath) { kept.localPath = ipaPath }
             if let path = kept.localPath, FileManager.default.fileExists(atPath: path) {
                 archivedIPAs[installedBundle] = kept
+                // Replacing the installed app under a new Bundle ID removes
+                // its old archive too, so it does not come back as a copy.
+                if let replaced = app.replacesBundle, replaced != installedBundle {
+                    archivedIPAs.removeValue(forKey: replaced)
+                }
                 persistArchived()
             }
             if let source, !source.bundle.isEmpty {
@@ -498,51 +505,105 @@ final class AppLibrary {
         persist()
     }
 
+    /// The app container path can change while its Documents files are kept.
+    /// Find the IPA by name in the current Documents folder before giving up.
+    private static func currentPath(for path: String) -> String? {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: path) { return path }
+        let name = URL(fileURLWithPath: path).lastPathComponent
+        for folder in [URL.documentsDirectory, URL.documentsDirectory.appending(path: "Downloads")] {
+            let candidate = folder.appending(path: name).path
+            if fm.fileExists(atPath: candidate) { return candidate }
+        }
+        return nil
+    }
+
     private func pruneMissing() {
+        var savedChanged = false
+        for index in saved.indices {
+            guard let path = saved[index].localPath else { continue }
+            if let fresh = Self.currentPath(for: path), fresh != path {
+                saved[index].localPath = fresh
+                savedChanged = true
+            }
+        }
         let before = saved.count
         saved.removeAll { app in
             guard let path = app.localPath else { return false }
             return !FileManager.default.fileExists(atPath: path)
         }
-        if saved.count != before { persist() }
+        if saved.count != before || savedChanged { persist() }
+        var archivedChanged = false
+        for key in Array(archivedIPAs.keys) {
+            guard let path = archivedIPAs[key]?.localPath else { continue }
+            if let fresh = Self.currentPath(for: path), fresh != path {
+                archivedIPAs[key]?.localPath = fresh
+                archivedChanged = true
+            }
+        }
         let archivedBefore = archivedIPAs.count
         archivedIPAs = archivedIPAs.filter { _, app in
             guard let path = app.localPath else { return false }
             return FileManager.default.fileExists(atPath: path)
         }
-        if archivedIPAs.count != archivedBefore { persistArchived() }
+        if archivedIPAs.count != archivedBefore || archivedChanged { persistArchived() }
+    }
+
+    /// Writes and flushes right away. The restart button panics the kernel,
+    /// which does not give UserDefaults time to save a pending change later.
+    private func store(_ data: Data, for key: String) {
+        defaults.set(data, forKey: key)
+        defaults.synchronize()
     }
 
     private func persist() {
         guard let data = try? JSONEncoder().encode(saved) else { return }
-        defaults.set(data, forKey: Self.savedKey)
+        store(data, for: Self.savedKey)
     }
 
     private func persistUpdates() {
         guard let data = try? JSONEncoder().encode(pendingUpdates) else { return }
-        defaults.set(data, forKey: Self.updatesKey)
+        store(data, for: Self.updatesKey)
     }
 
     private func persistMemory() {
         guard let data = try? JSONEncoder().encode(optionMemory) else { return }
-        defaults.set(data, forKey: Self.optionMemoryKey)
+        store(data, for: Self.optionMemoryKey)
     }
 
     private func persistArchived() {
         guard let data = try? JSONEncoder().encode(archivedIPAs) else { return }
-        defaults.set(data, forKey: Self.archivedKey)
+        store(data, for: Self.archivedKey)
     }
 
     private func persistWaiting() {
         guard let waiting, let data = try? JSONEncoder().encode(waiting) else {
             defaults.removeObject(forKey: Self.waitingKey)
+            defaults.synchronize()
             return
         }
-        defaults.set(data, forKey: Self.waitingKey)
+        store(data, for: Self.waitingKey)
     }
 
     private static func load<T: Decodable>(_ type: T.Type, key: String, defaults: UserDefaults) -> T? {
         guard let data = defaults.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
+    }
+}
+
+
+/// Flushes a just-copied IPA and its folder, so a kernel panic restart right
+/// after adding it cannot leave the library pointing at a missing file.
+nonisolated func syncFileToDisk(_ url: URL) {
+    let fd = open(url.path, O_RDONLY)
+    if fd >= 0 {
+        fsync(fd)
+        close(fd)
+    }
+    let dir = url.deletingLastPathComponent()
+    let dfd = open(dir.path, O_RDONLY)
+    if dfd >= 0 {
+        fsync(dfd)
+        close(dfd)
     }
 }

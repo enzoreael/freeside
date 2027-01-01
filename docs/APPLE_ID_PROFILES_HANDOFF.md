@@ -1,11 +1,11 @@
 # Handoff: create provisioning profiles inside Freeside with the user's Apple ID
 
-> **Current handoff — 1 January 2027 (Freeside 1.0.1 test build)**
+> **Current handoff — 1 January 2027 (Freeside 1.0.1 test build 8)**
 >
 > **Branch and release state**
 > - Work is on local branch `apple-id-jan-2027`, based on public `main` (`9750b49`, tested 1.0.0). Public `main`, tag `v1.0.0` and the GitHub Release still point to the previous tested 1.0.0 IPA.
 > - Do not merge or publish 1.0.1 until the checks below pass. Keep history at one commit when publishing (amend/squash), update the tag/release, and upload only the unsigned `Freeside.ipa` (no sha256 asset).
-> - Version is `1.0.1` build `3` (`MARKETING_VERSION = 1.0.1`, `CURRENT_PROJECT_VERSION = 3`).
+> - Version is `1.0.1` build `8` (`MARKETING_VERSION = 1.0.1`, `CURRENT_PROJECT_VERSION = 8`).
 >
 > **Implemented on this branch**
 > - **Apple ID sign-in fix for January 2027:** uses serial `C02000010000`, migrates a saved identity from the old serial and re-provisions once, sends the current macOS client identity (`MacBookPro17,1`, `Mac OS X;27.2.1;26B131`, `com.apple.akd/1.0`, `akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0`), `X-Xcode-Version: 27.0 (27A5218g)` and `capp: Xcode` in `cpd`. User confirmed sign-in works with the new headers on device.
@@ -13,14 +13,20 @@
 > - **Create certificate with Apple ID:** `AppleAccount.makeCertificate` makes the key and CSR on the iPhone, `DeveloperPortal.add` submits it and polls for the certificate by public key, and `SigningCertificate.join` saves `Documents/signing.p12` plus `signing_p12_password` using the pure Swift `PKCS12` writer (`Freeside/AppleID/PKCS12.swift`). The sheet shows the password with **Copy** and **Save a copy** (system file exporter). If Apple has no room (`3250` limit / `7460`), the sheet lists the certificates on the account and only revokes the one the user chooses via `DeveloperPortal.revoke`. Never revokes by itself.
 > - **Adding a certificate is checked first:** `.p12` or PEM certificate + key (together or one after another) are read by content in `CertificateFile`; password, key match and expiry are checked with `SigningCertificate.open` / `belongs` / `hasExpired` before `SigningIdentityImport.saveP12` replaces anything. A failed save restores the old `.p12` and password. A `.p12` that does not open shows **Add it again** in Signing.
 > - **Profiles follow the certificate:** `SigningProfiles.refresh` drops picked/bundled profiles that do not contain the current certificate, so a profile made for an old certificate is not reused after creating a new one. The old OpenSSL export bridge (`CertificateP12.m`, `CertificateExport.swift`, `CertificateCreation.swift`) was removed.
-> - Sign-in keeps the January 2027 serial/header fix; `DeveloperPortal` kept the working 2027 headers and only gained the certificate changes (`machine`, `isFull`, `revoke`, empty DELETE response). README, DESIGN and RESEARCH are updated for 1.0.1; project version is 1.0.1 build 3.
+> - **Build 4–7 fixes:** install progress is monotonic and resets the engine stage per install; library data, downloaded IPAs and moved Documents paths survive panic/reboot; the default profile fallback stays on Freeside's/imported profile instead of the newest Apple-ID profile; turning on **Use profile App ID** auto-selects an existing Apple ID App ID and fetches its profile without the intro flow; changing an installed app's Bundle ID offers **Update current one** or **Install a second one** with data preservation.
+> - **Build 8 free-profile limit fix:** before each install, `ds_ipa_install_path` escapes the sandbox and hides free-profile markers from enough sideloaded bundles to leave at most two distinct identifiers, restoring them afterwards. `removexattr` on another app requires temporarily changing its APFS fsnode owner to mobile, mode to `0755`, and clearing blocking `bsd_flags`/`internal_flags`/`ino_flags_ext` (`apfs_get_meta`/`apfs_set_meta` in `pe/apfs.m`), with a sandbox path-token fallback. A failed app no longer stops the loop. `ds_free_bypass` still lowers the cached tracker `used` count to 2 when the cache exists.
+> - Sign-in keeps the January 2027 serial/header fix; `DeveloperPortal` kept the working 2027 headers and only gained the certificate changes (`machine`, `isFull`, `revoke`, empty DELETE response). README, DESIGN and RESEARCH are updated for 1.0.1.
 >
 > **Device and testing state**
-> - Freeside 1.0.1 test build is installed on the connected iPhone 13 Pro through iLoader 2.4.9 signed in with the user's intended account. iLoader is the way to update Freeside itself: **Import IPA** with the unsigned test build; iLoader signs it with the signed-in Apple ID.
-> - Current test IPA on the developer Mac Desktop: `Freeside-1.0.1-build3.ipa` (SHA-256 `25ac900619bb2cbb9997b8672e262d536baaf62ac4f483611c1e9a83f420f4a2`), installed on the iPhone 13 Pro through iLoader on 1 January 2027. Earlier 1.0.1 test IPA: `Freeside-1.0.1.ipa` (`16e5ded0…`). Older 1.0.0 test IPA: `Freeside-jan2027-test.ipa` (`2d85ce0d…`). Do not commit IPAs or signing assets.
-> - `devicectl device info apps` may not list Freeside on the 13 Pro; `ideviceinstaller -u <udid> list` does.
+> - Freeside 1.0.1 build 7 is installed on the connected iPhone 13 Pro. The 13 Pro has Freeside, SoundCloud, Spotify, Zeus and zContainer installed, which reproduced the four-app free-profile limit failure in build 7: `freehide` could only remove Freeside's marker and failed with `EPERM` on Zeus; build 8 addresses that.
+> - Current unsigned test IPA on the developer Mac Desktop: `Freeside-1.0.1-build8.ipa` (SHA-256 `3295cde1e335526eda148a9beec07c660bf2273c98daa3847ba838fef92c7e17`). Do not commit IPAs or signing assets. Earlier test IPAs include `Freeside-1.0.1-build7.ipa` (`0d46a292…`) and `Freeside-1.0.1-build3.ipa` (`25ac9006…`).
+> - `devicectl device info apps` may not list Freeside on the 13 Pro; `ideviceinstaller -u <udid> list` does. Device logs are read with `afcclient -u <udid> --container <freeside-bundle-id> get /Documents/freeside.log <dst>`.
+> - Direct local signing with the user's exported certificate currently has no matching `.mobileprovision` for the installed Freeside App ID containing the new certificate, so iLoader was left untouched and the stored iLoader key was restored. Do not press **Continue** on iLoader's “Maximum certificates reached” dialog; it can replace the current certificate.
 >
 > **Still to test before publishing 1.0.1**
+> - Install build 8 on the 13 Pro, then repeat the SoundCloud install with **Use profile App ID** and confirm it succeeds with four/five sideloaded apps installed. Check `Documents/freeside.log` for `freehide` lines showing other bundles hidden, e.g. `removexattr ... rc=0`.
+> - Test **Update current one** and **Install a second one** when changing Bundle ID on an installed app.
+> - Test that **Use profile App ID** selects an existing Apple ID App ID without the intro flow, and that the default profile fallback still uses Freeside's/imported profile.
 > - Sign in with a free Apple ID inside Freeside 1.0.1, tap **Create certificate**, confirm the certificate becomes Added, then create a profile and install an app with it.
 > - Export the newly created certificate from **Account**, re-import it with its password, and confirm it validates.
 > - Check error paths: wrong/expired code, certificate limit, offline, missing profile fallback.
@@ -109,7 +115,7 @@ Do not redo these; build on them.
   - `zsign` embeds the selected profile, signs all nested bundles/extensions, and installs via `MobileInstallation`.
 - App build:
   - `bash scripts/build_unsigned_ipa.sh` writes `build/Freeside.ipa`.
-  - Final unsigned IPA must remain version `1.0.1` build `3`, bundle `com.freeside.app`, no signing assets in the IPA.
+  - Final unsigned IPA must remain version `1.0.1` build `8`, bundle `com.freeside.app`, no signing assets in the IPA.
 
 ## What to add
 

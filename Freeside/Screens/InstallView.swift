@@ -123,7 +123,7 @@ struct InstallSheet: View {
         }
         runs += 1
         let fresh: Work = switch work {
-        case .app(let app, let job): .app(library.find(app) ?? app, job)
+        case .app(let app, let job): .app(preservingReplace(app), job)
         case .updates(let apps): .updates(apps.map { library.find($0) ?? $0 })
         case .uninstall: work
         }
@@ -181,6 +181,13 @@ struct InstallSheet: View {
         .task {
             if case .pick = step { files = await Self.localIPAs() }
         }
+    }
+
+    /// Keeps the transient replace marker when refreshing from the library.
+    private func preservingReplace(_ app: AppItem) -> AppItem {
+        var fresh = library.find(app) ?? app
+        fresh.replacesBundle = app.replacesBundle
+        return fresh
     }
 
     private func installSecond(_ app: AppItem) {
@@ -256,6 +263,7 @@ struct InstallSheet: View {
     /// Installing with options is an update when a different version of the
     /// app is already on the phone, and a plain install otherwise.
     private func jobForOptionsInstall(_ app: AppItem) -> Job {
+        if app.replacesBundle != nil { return .update }
         if app.isInstalled {
             // A new Bundle ID makes a second app, even when the first has an update waiting.
             if app.becomesSecondApp { return .install }
@@ -520,7 +528,8 @@ struct InstallSheet: View {
                 let profile = SigningProfiles.shared.match(source) ?? SigningProfiles.shared.match(app)
                     ?? SigningProfiles.shared.current(for: source.bundle)
                 let bundleID = try await DeviceService.shared.install(path: path, options: source.options,
-                                                                      profilePath: profile?.path ?? "") { engineStage in
+                                                                      profilePath: profile?.path ?? "",
+                                                                      replacingBundleID: app.replacesBundle ?? "") { engineStage in
                     let visual = switch engineStage {
                     case 0: 0
                     case 1: signStep
@@ -679,6 +688,7 @@ struct InstallSheet: View {
             do {
                 if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
                 try fm.copyItem(at: url, to: dest)
+                syncFileToDisk(dest)
                 let fallback = dest.deletingPathExtension().lastPathComponent
                 Task {
                     let item = await Self.ipaItem(path: dest.path, fallbackName: fallback)

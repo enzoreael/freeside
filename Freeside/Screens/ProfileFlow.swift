@@ -56,7 +56,17 @@ struct ProfileFlow: View {
         // `isSure`: the button before said already what is going to happen. Without App IDs left it has to be said anyway.
         let account = AppleAccount.shared
         let isStuck = app.map { account.cost(of: SigningProfiles.shared.appID(for: $0)) == .tooMuch } ?? false
-        _stage = State(initialValue: startsChoosing ? .choose : app == nil ? .signIn : !isSure || isStuck ? .intro : !account.isSignedIn ? .signIn : Pairing.shared.isKnown ? .create : .pair)
+        // An App ID already on the Apple ID costs nothing and needs no intro.
+        // Turning on Use profile App ID should go straight to fetching its profile.
+        let existing = app.map { app -> Bool in
+            guard account.isSignedIn, account.isKnown else { return false }
+            let own = SigningProfiles.shared.appID(for: app.bundle)
+            let chosen = app.options.profileAppID
+            return account.appIDs.contains { $0.id == app.bundle || $0.id == own || (!chosen.isEmpty && $0.id == chosen) }
+        } ?? false
+        _isReused = State(initialValue: existing)
+        let needsIntro = (!isSure && !existing) || isStuck
+        _stage = State(initialValue: startsChoosing ? .choose : app == nil ? .signIn : needsIntro ? .intro : !account.isSignedIn ? .signIn : Pairing.shared.isKnown ? .create : .pair)
     }
 
     /// Only signing in, for something that needs no profile.

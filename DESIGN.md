@@ -113,14 +113,20 @@ Simple first. Show what matters and nothing else.
    the app came with. Options are remembered per original IPA Bundle ID, so
    updates and Install again reuse them. All profiles (imported or created with
    the optional Apple ID account) are kept and matched to an app by its Bundle
-   ID (exact, free-team suffix, then wildcard); the active profile is the
-   fallback. **Use profile App ID** is off by default; when it is on the app and
-   its extensions use the matching profile's explicit App ID, and when it is off
-   the app's own Bundle ID is kept. Installing with it off never needs an Apple
+   ID (exact, free-team suffix, then wildcard); Freeside's/imported default
+   profile is the fallback even when Apple-ID-created per-app profiles exist.
+   **Use profile App ID** is off by default; when it is on the app and its
+   extensions use the matching profile's explicit App ID, and when it is off the
+   app's own Bundle ID is kept. Turning it on selects an App ID already on the
+   Apple ID and fetches its profile directly instead of showing the create intro.
+   Installing with it off never needs an Apple
    ID; free Apple accounts allow 10 new App IDs per rolling 7 days and reusing
    an existing App ID costs no slot. Installed apps
    reach options from the button next to **Uninstall** at the bottom of the page
-   (`AppPage.manage`). When an update is waiting and the Bundle ID stays the same,
+   (`AppPage.manage`). Changing the Bundle ID or profile App ID of an installed
+   app offers **Update current one** (replace the old app and carry its data to
+   the new Bundle ID) or **Install a second one**. When an update is waiting and
+   the Bundle ID stays the same,
    the button says **Update** (`OptionsPage.isUpdate`) and the newer IPA and chosen
    options go in together (`AppLibrary.sourceForInstall`). The Bundle ID row and value are blue.
    The note under the Identity card keeps its height and never moves the page: it
