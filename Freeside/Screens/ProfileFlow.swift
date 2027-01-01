@@ -7,6 +7,9 @@ struct ProfileFlow: View {
     private enum Stage { case intro, signIn, code, choose, pair, create }
 
     private let original: AppItem?
+    /// True when there is no usable profile at all and what is missing is the
+    /// one default Freeside profile, not a profile for this app.
+    private let base: Bool
     /// What is waiting for it, such as "Dune installs".
     var waiting: String?
     /// What comes next, when that is something else first.
@@ -52,14 +55,23 @@ struct ProfileFlow: View {
     init(app: AppItem?, waiting: String? = nil, next: String? = nil, isSure: Bool = false, startsChoosing: Bool = false,
          without: (() -> Void)? = nil, openSigning: @escaping () -> Void = {}, use: @escaping (String) -> Void = { _ in }, then: (() -> Void)? = nil) {
         (original, self.waiting, self.next, self.without, self.openSigning, self.use, self.then) = (app, waiting, next, without, openSigning, use, then)
+        // Without any usable profile, the default one-profile setup is what is
+        // missing. Create/refresh Freeside's own profile for the current
+        // certificate, never one profile per app.
+        let makesBase = app.map { !$0.options.matchesProfileAppID } == true
+            && SigningProfiles.shared.all.isEmpty
+            && !SigningProfiles.shared.freesideAppID.isEmpty
+        base = makesBase
         _chosen = State(initialValue: app?.options.profileAppID ?? "")
         // `isSure`: the button before said already what is going to happen. Without App IDs left it has to be said anyway.
         let account = AppleAccount.shared
-        let isStuck = app.map { account.cost(of: SigningProfiles.shared.appID(for: $0)) == .tooMuch } ?? false
+        let targetID = makesBase ? SigningProfiles.shared.freesideAppID : (app.map { SigningProfiles.shared.appID(for: $0) } ?? "")
+        let isStuck = app != nil && !targetID.isEmpty && account.cost(of: targetID) == .tooMuch
         // An App ID already on the Apple ID costs nothing and needs no intro.
         // Turning on Use profile App ID should go straight to fetching its profile.
         let existing = app.map { app -> Bool in
             guard account.isSignedIn, account.isKnown else { return false }
+            if makesBase { return account.appIDs.contains { $0.id == targetID } }
             let own = SigningProfiles.shared.appID(for: app.bundle)
             let chosen = app.options.profileAppID
             return account.appIDs.contains { $0.id == app.bundle || $0.id == own || (!chosen.isEmpty && $0.id == chosen) }
@@ -88,8 +100,22 @@ struct ProfileFlow: View {
     /// The app uses a profile already, so one of the App IDs is the current one.
     private var isInUse: Bool { original.map { $0.options.matchesProfileAppID && SigningProfiles.shared.match($0) != nil } ?? false }
 
+    /// The App ID whose profile this flow makes. For the default setup it is
+    /// Freeside's own App ID, not the app being installed.
+    private var targetAppID: String {
+        if base { return SigningProfiles.shared.freesideAppID }
+        guard let app else { return "" }
+        return SigningProfiles.shared.appID(for: app)
+    }
+
+    private var targetName: String {
+        if base { return SigningProfiles.shared.freesideAppName }
+        return app?.shownName ?? "Freeside"
+    }
+
     /// The other App IDs on the account. Signing with one of them uses up nothing.
     private var others: [AppleAccount.AppID] {
+        if base { return [] }
         guard let original else { return [] }
         let own = SigningProfiles.shared.appID(for: original.bundle)
         return account.appIDs.filter { $0.id != own }
@@ -103,7 +129,7 @@ struct ProfileFlow: View {
             case .code: enterCode.transition(.blurReplace)
             case .choose: if let app { choose(app).transition(.blurReplace) }
             case .pair:
-                PairingSteps(next: app.map { "Now \($0.shownName) gets its profile" }, leave: { dismiss() }) {
+                PairingSteps(next: base ? "Then Freeside makes its profile" : app.map { "Now \($0.shownName) gets its profile" }, leave: { dismiss() }) {
                     guard app != nil else { return dismiss() }
                     withAnimation(Motion.glide) { stage = .create }
                 } header: { title, line, isProblem in header(title, line, isProblem) }
@@ -125,7 +151,7 @@ struct ProfileFlow: View {
     @ViewBuilder private func header(_ title: String, _ line: String, _ isProblem: Bool) -> some View {
         if let app {
             // The same place as in the steps that follow, with the outline still empty.
-            RunHeader(title: title, line: line, detail: stage == .choose ? app.bundle : SigningProfiles.shared.appID(for: app), isProblem: isProblem) {
+            RunHeader(title: title, line: line, detail: stage == .choose ? app.bundle : targetAppID, isProblem: isProblem) {
                 RunEmblem(art: app.shownArt, name: app.shownName, pace: .empty, state: .running)
             }
         } else {
@@ -136,18 +162,29 @@ struct ProfileFlow: View {
     // MARK: What it is, and what it costs
 
     private var cost: AppleAccount.Cost {
-        app.map { account.cost(of: SigningProfiles.shared.appID(for: $0)) } ?? .none
+        guard app != nil else { return .none }
+        return account.cost(of: targetAppID)
     }
 
     private func intro(_ app: AppItem) -> some View {
-        let name = app.shownName
+        let name = targetName
         let isStuck = cost == .tooMuch
+        let title: String = if isStuck { "No App IDs left" }
+            else if base { "One profile for every app" }
+            else { "A profile just for \(name)" }
+        let line: String = if isStuck { "New ones come in a few days" }
+            else if base { "Freeside's own profile is made for your current certificate" }
+            else { "This is optional and you can skip it" }
         return VStack(spacing: 22) {
-            header(isStuck ? "No App IDs left" : "A profile just for \(name)",
-                   isStuck ? "New ones come in a few days" : "This is optional and you can skip it")
+            header(title, line)
             VStack(alignment: .leading, spacing: 12) {
-                if !isStuck { point("check", Palette.good, "Helps when Now Playing or saved passwords don't work in \(name)") }
-                point("info", Palette.steel, "If \(name) works fine you don't need it")
+                if base {
+                    if !isStuck { point("check", Palette.good, "The exploit signs every app with this one profile, so you never need one for each app") }
+                    point("info", Palette.steel, "Uses Freeside's own App ID again, so it costs nothing when Apple knows it")
+                } else {
+                    if !isStuck { point("check", Palette.good, "Helps when Now Playing or saved passwords don't work in \(name)") }
+                    point("info", Palette.steel, "If \(name) works fine you don't need it")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
@@ -160,9 +197,11 @@ struct ProfileFlow: View {
                     else if others.isEmpty { Pill(title: "OK", wide: true, loud: true) { dismiss() } }
                     if without != nil || !others.isEmpty { QuietButton(title: "Not now") { dismiss() } }
                 } else {
-                    Pill(title: account.isSignedIn ? "Create profile for \(name)" : "Sign in with Apple ID", icon: account.isSignedIn ? "verified" : "apple",
+                    Pill(title: account.isSignedIn ? (base ? "Create the Freeside profile" : "Create profile for \(name)") : "Sign in with Apple ID",
+                         icon: account.isSignedIn ? "verified" : "apple",
                          wide: true, loud: true) { withAnimation(Motion.glide) { stage = account.isSignedIn ? ready : .signIn } }
                     if account.isSignedIn, !others.isEmpty { useAnother(loud: false).padding(.top, 4) }
+                    if base { QuietButton(title: "Add a profile file instead", icon: "folder") { openSigning() } }
                     QuietButton(title: without == nil ? "Not now" : "Install without it") { if let without { without() } else { dismiss() } }
                 }
             }
@@ -399,26 +438,41 @@ struct ProfileFlow: View {
     }
 
     private func create(_ app: AppItem) -> some View {
-        let name = app.shownName
+        let name = targetName
+        let step1: RunPlan.Step = if base || chosen.isEmpty {
+            .init(title: "Adding \(name)", icon: "apps")
+        } else {
+            .init(title: "Using the App ID of \(account.name(of: chosen) ?? "another app")", icon: "id")
+        }
+        let doneLine: String = if base { "Every app uses it from now on" }
+            else if account.hasLimit {
+                isReused && account.left == 0 ? "It didn't use up a new one" : "You \(isReused ? "still " : "")have \(Self.count(account.left)) left this week"
+            } else { "Freeside uses it by itself from now on" }
         return RunView(plan: RunPlan(
             art: app.shownArt,
             app: name,
             command: "create profile \(name)",
             steps: [
                 .init(title: "Adding your iPhone", icon: "phone"),
-                chosen.isEmpty ? .init(title: "Adding \(name)", icon: "apps") : .init(title: "Using the App ID of \(account.name(of: chosen) ?? "another app")", icon: "id"),
-                .init(title: "Creating the profile", icon: "verified")
+                step1,
+                .init(title: base ? "Refreshing Freeside's profile" : "Creating the profile", icon: "verified")
             ],
             weakStep: 1,
             running: "Creating a profile",
             line: costLine(cost),
-            detail: SigningProfiles.shared.appID(for: app),
+            detail: targetAppID,
             hint: waiting.map { "\($0) right after that" } ?? "Keep Freeside open until it's done",
-            done: "\(name) has its profile",
-            doneLine: account.hasLimit ? isReused && account.left == 0 ? "It didn't use up a new one" : "You \(isReused ? "still " : "")have \(Self.count(account.left)) left this week" : "Freeside uses it by itself from now on",
+            done: base ? "Freeside's profile is ready" : "\(name) has its profile",
+            doneLine: doneLine,
             failed: "Couldn't create the profile",
             next: next ?? waiting.map { "\($0) now" },
-            work: Samples.isOn ? nil : { step in try await SigningProfiles.shared.make(for: app, step: step) }
+            work: Samples.isOn ? nil : { step in
+                if base {
+                    _ = try await account.ensureBaseProfile(step: step)
+                } else {
+                    try await SigningProfiles.shared.make(for: app, step: step)
+                }
+            }
         ), fix: { fix in
             switch fix {
             case .account, .signIn:
@@ -432,7 +486,7 @@ struct ProfileFlow: View {
         }) { event in
             switch event {
             case .done:
-                if Samples.isOn { SigningProfiles.shared.create(for: app) }
+                if Samples.isOn, !base { SigningProfiles.shared.create(for: app) }
                 use(chosen)
             case .next: then?()
             default: break

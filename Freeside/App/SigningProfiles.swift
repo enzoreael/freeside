@@ -29,6 +29,8 @@ final class SigningProfiles {
     /// The real ones: made with an Apple ID, and the one that was picked or came along.
     private var files: [ProfileFile] = []
     private var picked: ProfileFile?
+    /// The profile Freeside itself came with, even if it belongs to an older certificate.
+    private var bundled: ProfileFile?
     /// Removed ones, until Freeside is closed, so they can come back.
     @ObservationIgnored private var bin: [String: Data] = [:]
 
@@ -45,6 +47,14 @@ final class SigningProfiles {
     /// Looks into the folder again. Only takes what still works: not expired, and made for the certificate that is there now.
     func refresh() {
         let certificate = SigningCertificate.current()
+        bundled = nil
+        for place in [Bundle.main.bundleURL.appending(path: "embedded.mobileprovision"),
+                      Bundle.main.bundleURL.appending(path: "signing.mobileprovision")] {
+            if let data = try? Data(contentsOf: place), let file = try? ProfileFile(data) {
+                bundled = file
+                break
+            }
+        }
         files = ProfileStore.shared.all().filter { file in
             (file.expires ?? .distantFuture) > .now && certificate.map(file.certificates.contains) == true
         }
@@ -78,6 +88,12 @@ final class SigningProfiles {
     /// The App ID of the profile that was picked, or empty.
     var importedID: String { Samples.isOn ? MockSigningProfile.appID : picked?.appID ?? "" }
 
+    /// The App ID of Freeside's own (embedded) profile. It is the one profile
+    /// every app uses through the app-ID bypass unless an app has its own or
+    /// the user chose another one with Use profile App ID.
+    var freesideAppID: String { Samples.isOn ? "com.example.freeside" : bundled?.appID ?? "" }
+    var freesideAppName: String { Samples.isOn ? "Freeside" : bundled?.appName ?? "Freeside" }
+
     private func withTeam(_ bundle: String) -> String { teamID.isEmpty || bundle.hasSuffix(".\(teamID)") ? bundle : "\(bundle).\(teamID)" }
 
     private static func shown(_ file: ProfileFile) -> SigningProfile {
@@ -105,8 +121,21 @@ final class SigningProfiles {
         return (imported + made).filter { !removed.contains($0.id) }
     }
 
-    /// What an app is signed with right now: its own profile, or the one that is there for another app.
-    func current(for bundle: String) -> SigningProfile? { match(bundle) ?? all.first }
+    /// The default profile that signs any app without its own profile or a
+    /// profile chosen for it: Freeside's own profile when it works with the
+    /// current certificate, else any profile that does (an older imported one
+    /// or a refreshed Freeside profile).
+    var baseProfile: SigningProfile? {
+        let all = all
+        if !freesideAppID.isEmpty, let own = all.first(where: { $0.appID == freesideAppID }) {
+            return own
+        }
+        return all.first
+    }
+
+    /// What an app is signed with right now: its own profile, else the one
+    /// default profile every other app uses too.
+    func current(for bundle: String) -> SigningProfile? { match(bundle) ?? baseProfile }
 
     /// The same order as in the real app: exactly this ID, then with the team behind it, then one for any app.
     func match(_ bundle: String) -> SigningProfile? {
@@ -373,6 +402,25 @@ final class AppleAccount {
         await refresh(now: true)
     }
 
+    /// Makes sure the one default profile every app can use exists for the
+    /// current certificate. Normally that is Freeside's own embedded profile.
+    /// After creating a new certificate, the embedded profile belongs to the
+    /// old one, so this gets the same Freeside App ID again (no new App ID)
+    /// with the current certificate. It does not create a profile per app.
+    @discardableResult
+    func ensureBaseProfile(step: @escaping @MainActor @Sendable (Int) async -> Void = { _ in }) async throws -> Bool {
+        guard !Samples.isOn else { return true }
+        let profiles = SigningProfiles.shared
+        let id = profiles.freesideAppID
+        guard !id.isEmpty else { return false }
+        profiles.refresh()
+        if profiles.all.contains(where: { $0.appID == id }) { return true }
+        let name = self.name(of: id) ?? profiles.freesideAppName
+        try await makeProfile(for: id, name: name, step: step)
+        profiles.refresh()
+        return profiles.all.contains(where: { $0.appID == id })
+    }
+
     // MARK: Certificates
 
     /// The ones Apple has for this account.
@@ -399,6 +447,18 @@ final class AppleAccount {
             let file = try await Task.detached { try SigningCertificate.join(certificate, request.key) }.value
             guard SigningIdentityImport.saveP12(file.data, password: file.password) else { throw CocoaError(.fileWriteOutOfSpace) }
             tell("certificate: created")
+            // Keep the default one-profile setup working: the embedded profile
+            // belongs to the certificate Freeside was installed with, so refresh
+            // Freeside's own App ID for the new certificate. Failure here must
+            // not undo the new certificate; install will offer sign-in/import.
+            if !Samples.isOn {
+                do {
+                    if try await ensureBaseProfile() { tell("profile: refreshed for all apps") }
+                } catch {
+                    lastError = (error as? AppleIDError)?.logText ?? "\(error)"
+                    tell("profile: refresh after certificate failed")
+                }
+            }
         }.value
     }
 

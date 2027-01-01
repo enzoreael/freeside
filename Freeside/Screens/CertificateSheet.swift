@@ -281,6 +281,11 @@ struct CertificateSheet: View {
         log.add("certificate added")
         load()
         go(.ready)
+        // If the imported identity is for a different certificate than
+        // Freeside's own profile, refresh the one default Freeside profile.
+        if account.isSignedIn, !Samples.isOn {
+            Task { _ = try? await account.ensureBaseProfile() }
+        }
     }
 
     // MARK: It is there
