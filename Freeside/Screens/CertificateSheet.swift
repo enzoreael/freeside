@@ -337,7 +337,11 @@ struct CertificateSheet: View {
                 HStack(spacing: 4) {
                     Text(isPasswordShown ? password : String(repeating: "•", count: 12))
                         .font(.body.monospaced()).foregroundStyle(Palette.ink).lineLimit(1).minimumScaleFactor(0.5)
+                        .textSelection(.enabled)
                         .accessibilityLabel(isPasswordShown ? password : "Hidden")
+                        .contextMenu {
+                            Button { copy(password) } label: { Label("Copy Password", systemImage: "doc.on.doc") }
+                        }
                     Spacer(minLength: 4)
                     ShowButton(isShown: $isPasswordShown)
                     Button { copy(password) } label: {

@@ -25,6 +25,14 @@ engine or by the lara-f2 / lara-nonce base it builds on.
   opening a path that the sandbox denies outside the escape and is used for
   the file work needed around signing and installation. It is data-only; do
   not use `sbx_remove_sandbox_proc` or mutate the process's `ucred`.
+- **Robust daemon lookup after long uptime.** Process discovery normally walks
+  the `allproc` list with `ds_kread`. After a long-running session, a restarted
+  daemon such as `installd` can sit past an unhealthy list entry, and unchecked
+  name reads can silently return zeroes, making the walk miss it; Freeside then
+  failed the install immediately with code `-30` (`installd not found`). Freeside
+  now reads `p_name` with checked reads and retries, and falls back to scanning
+  the kernel PID hash table (`socket_pid_hash_descriptor`) to find the daemon
+  without relying on the linked list.
 - **Installation SPI redirection.** Installd's SPI entitlement checks can be
   redirected for the duration of Freeside's own install and uninstall calls
   and restored right afterwards. Keeping the window narrow leaves normal

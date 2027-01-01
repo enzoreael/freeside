@@ -203,7 +203,8 @@ Simple first. Show what matters and nothing else.
   **No certificate came back**, a wrong password shows **Wrong password**, and
   problems open as `Popup`s on the page. `CertificateCard` opens the single
   `CertificateSheet` for creating a certificate with Apple ID, adding a
-  `.p12`/PEM pair, or showing the password and saving a copy; the same card is
+  `.p12`/PEM pair, or showing the password and saving a copy (the password text
+  supports long-press selection and a **Copy Password** context menu); the same card is
   on Account. If Apple has no room for another certificate the sheet lists them
   and revokes only the chosen one. Added files are checked for password, key
   match and expiry before saving, and a failed save keeps the old certificate.
