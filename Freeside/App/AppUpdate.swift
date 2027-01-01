@@ -46,7 +46,8 @@ final class AppUpdate {
             available = Release(version: latest, url: page)
             showsSheet = true
         } catch {
-            // Offline or rate limited: no reminder.
+            // Offline when the app opened: try again the next time it becomes active.
+            didCheck = false
         }
     }
 

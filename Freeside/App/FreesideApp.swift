@@ -104,12 +104,12 @@ struct RootView: View {
                 InstallSheet(start: sheet, device: device, updates: library.updates, library: library)
             }
         }
+        .sheet(isPresented: $updates.showsSheet) { UpdateSheet() }
         // Outside of the sheets, so what is in them can open one too.
         .environment(\.show, ShowSheet { sheet = $0 })
         .environment(\.openTab, OpenTab { newTab in
             withAnimation(Motion.quick) { tab = newTab }
         })
-        .background { Color.clear.sheet(isPresented: $updates.showsSheet) { UpdateSheet() } }
         #if DEBUG
         .background { DirectPopup() }
         #endif
@@ -129,6 +129,7 @@ struct RootView: View {
             switch phase {
             case .active:
                 device.becomeActive()
+                Task { await updates.check() }
             case .inactive, .background:
                 device.resignActive()
             @unknown default:
