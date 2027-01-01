@@ -13,6 +13,7 @@ enum DeviceServiceError: LocalizedError {
     case notVerified
     case missingFile
     case downloadFailed
+    case invalidIPA
 
     var errorDescription: String? {
         switch self {
@@ -36,14 +37,19 @@ enum DeviceServiceError: LocalizedError {
             return "That file is no longer available"
         case .downloadFailed:
             return "The download didn't finish"
+        case .invalidIPA:
+            return "That file isn't a valid IPA"
         }
     }
 
     /// Turns the installer's raw MI error into a useful, copyable explanation.
     static func installMessage(code: Int32, detail: String) -> String {
         let raw = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+        if raw.lowercased().contains("unzip failed") || raw.lowercased().contains("not a valid ipa") {
+            return "This file isn't a valid IPA. The download may have returned a web page or the file is incomplete. Try another source or copy. \(raw)"
+        }
         if code == -20 {
-            return "This Freeside build has no signing identity. Build it from source or add signing assets to Freeside's folder"
+            return "No signing certificate or profile is available. Add or create one first. \(raw)"
         }
         if raw.contains("does not match installed application's application-identifier") || raw.contains("Code=64") {
             return "An app with this Bundle ID is already installed and was signed with a different signing identity. Freeside couldn't keep its data while replacing it. Free up some space and try again, or change the Bundle ID in Install options."
@@ -138,6 +144,22 @@ final class DeviceService {
                 continuation.resume()
             }
         }
+    }
+
+    /// An IPA is a ZIP archive. A downloaded HTML page or a partial file can
+    /// have the .ipa name, so check the local header and the end record before
+    /// handing it to the signer.
+    nonisolated static func isValidIPAFile(_ path: String) -> Bool {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return false }
+        defer { try? handle.close() }
+        guard let end = try? handle.seekToEnd(), end > 64 else { return false }
+        try? handle.seek(toOffset: 0)
+        guard let head = try? handle.read(upToCount: 4), head.count == 4 else { return false }
+        guard Array(head) == [0x50, 0x4b, 0x03, 0x04] else { return false }
+        let tailLength = Int(min(end, 65557))
+        try? handle.seek(toOffset: end - UInt64(tailLength))
+        guard let tail = try? handle.read(upToCount: tailLength), tail.count >= 22 else { return false }
+        return tail.range(of: Data([0x50, 0x4b, 0x05, 0x06])) != nil
     }
 
     // MARK: - Offline profile fallback
@@ -334,6 +356,7 @@ final class DeviceService {
                  progress: @escaping @MainActor (Int) -> Void) async throws -> String {
         guard prepared else { throw DeviceServiceError.notVerified }
         guard FileManager.default.fileExists(atPath: path) else { throw DeviceServiceError.missingFile }
+        guard Self.isValidIPAFile(path) else { throw DeviceServiceError.invalidIPA }
 
         // A previous install leaves its last stage in the engine. Clear it on
         // the engine queue before starting this one, or the poll loop below can
@@ -404,6 +427,10 @@ final class DeviceService {
             throw DeviceServiceError.downloadFailed
         }
         let fm = FileManager.default
+        if let http = result.1 as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            try? fm.removeItem(at: result.0)
+            throw DeviceServiceError.invalidIPA
+        }
         guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first else {
             throw DeviceServiceError.downloadFailed
         }
@@ -423,6 +450,10 @@ final class DeviceService {
             try fm.moveItem(at: result.0, to: dest)
         } catch {
             throw DeviceServiceError.downloadFailed
+        }
+        guard Self.isValidIPAFile(dest.path) else {
+            try? fm.removeItem(at: dest)
+            throw DeviceServiceError.invalidIPA
         }
         syncFileToDisk(dest)
         return dest.path

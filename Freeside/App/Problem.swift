@@ -45,7 +45,7 @@ enum Problem: String, CaseIterable, Hashable {
         case .profileMismatch: "Your profile is for another app so turn on Use profile App ID"
         case .bundleInUse: "Freeside couldn't replace the app with this Bundle ID and keep its data so free up some space and try again or change the Bundle ID"
         case .signingMissing: "This Freeside build has no certificate to sign with so add one first"
-        case .brokenFile: "This IPA is damaged or still encrypted so try another copy"
+        case .brokenFile: "This IPA is damaged, incomplete, or the download didn't return an IPA. Try another copy or source"
         case .needsNewerSystem: "It was made for a newer iOS so turn on Allow older iOS"
         case .otherDevices: "It was made for other devices so turn on Allow any device"
         case .noSpace: "Your iPhone is full so free up some space first"
@@ -160,6 +160,8 @@ extension DeviceServiceError {
             return .brokenFile
         case .downloadFailed:
             return .offline
+        case .invalidIPA:
+            return .brokenFile
         }
     }
 }
@@ -197,7 +199,8 @@ extension Problem {
             return .otherDevices
         }
         if raw.contains("damaged") || raw.contains("encrypted") || raw.contains("corrupt")
-            || raw.contains("failed to unzip") || raw.contains("not a valid ipa") {
+            || raw.contains("failed to unzip") || raw.contains("unzip failed")
+            || raw.contains("not a valid ipa") || raw.contains("isn't a valid ipa") {
             return .brokenFile
         }
         return .unknown

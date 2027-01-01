@@ -658,7 +658,12 @@ struct InstallSheet: View {
             var isDirectory: ObjCBool = false
             if fm.fileExists(atPath: local, isDirectory: &isDirectory), !isDirectory.boolValue,
                local.lowercased().hasSuffix(".ipa") {
-                return local
+                if DeviceService.isValidIPAFile(local) { return local }
+                if app.download != nil {
+                    try? fm.removeItem(atPath: local)
+                } else {
+                    throw DeviceServiceError.invalidIPA
+                }
             }
         }
         if let remote = app.download, let url = URL(string: remote) {
