@@ -447,6 +447,7 @@ final class AppleAccount {
             let file = try await Task.detached { try SigningCertificate.join(certificate, request.key) }.value
             guard SigningIdentityImport.saveP12(file.data, password: file.password) else { throw CocoaError(.fileWriteOutOfSpace) }
             tell("certificate: created")
+            await step(3)
             // Keep the default one-profile setup working: the embedded profile
             // belongs to the certificate Freeside was installed with, so refresh
             // Freeside's own App ID for the new certificate. Failure here must

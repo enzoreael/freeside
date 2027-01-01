@@ -243,7 +243,7 @@ struct SigningIdentityPage: View {
                 .style(.line, Palette.quiet)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 18)
-            Text("Add one profile for each app that needs its own App ID. Freeside picks the matching profile automatically.")
+            Text("Freeside uses one profile for every app. Add another only if you want a separate App ID for an app.")
                 .style(.line, Palette.faint)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 18)

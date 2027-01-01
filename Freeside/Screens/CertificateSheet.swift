@@ -83,6 +83,10 @@ struct CertificateSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
+            Note(icon: "info", color: Palette.steel,
+                 text: "Freeside refreshes its own profile for the new certificate, so every app still uses that one profile.",
+                 more: "If SideStore, AltStore, Zeus or another sideloader uses a different certificate, apps it signed can stop opening or updating. Use the same certificate there, or be ready to sign those apps again.")
+                .softBox()
             VStack(spacing: 4) {
                 Pill(title: account.isSignedIn ? "Create certificate" : "Sign in with Apple ID", icon: account.isSignedIn ? "key" : "apple", wide: true, loud: true) {
                     go(account.isSignedIn ? .create : .signIn)
@@ -106,7 +110,8 @@ struct CertificateSheet: View {
             steps: [
                 .init(title: "Making your key", icon: "key"),
                 .init(title: "Getting the certificate", icon: "apple"),
-                .init(title: "Saving it", icon: "folder")
+                .init(title: "Saving it", icon: "folder"),
+                .init(title: "Refreshing Freeside's profile", icon: "verified")
             ],
             finish: "Ready",
             weakStep: 1,
