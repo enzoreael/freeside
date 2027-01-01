@@ -32,7 +32,7 @@ Freeside also includes AltStore, SideStore, UTM, Provenance and OatmealDome star
 
 **Freeside is not made or approved by Apple.** Only install apps you trust and are allowed to use.
 
-## What's new in 1.0.1
+## What's new in 1.0.2
 
 - **Create a certificate with your Apple ID.** Signing and Account have a **Certificate** card with **Create with Apple ID**, **Add a file** and **Your certificate** (password and **Save a copy**). The password has a Copy button and can also be copied by long-pressing it. Freeside makes the private key on the iPhone and asks Apple for a development certificate directly — a free Apple ID works. If Apple has no room for another certificate, Freeside lists the ones on the account and only replaces the one you choose. Added files are checked for a matching key, certificate expiry and password before anything old is removed.
 - **Complete visual and workflow rewrite.** Flat cards, dark glass sheets, gliding titles, system typography, cover pages, own pop-ups and info sheets. Every engine error is mapped to a plain-language **Problem**, and an install asks for signing or a supported iOS version before it starts. Device Access gates installing, updating and uninstalling; adding and browsing your library stay available. Buttons never just fail: **Start and install**, **Start and update** and **Start and uninstall** start Device Access first and then go on by themselves. A restart in between keeps the waiting app on Home.

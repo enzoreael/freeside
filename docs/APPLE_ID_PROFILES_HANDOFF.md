@@ -1,11 +1,10 @@
 # Handoff: create provisioning profiles inside Freeside with the user's Apple ID
 
-> **Current handoff — 1 January 2027 (Freeside 1.0.2 build 15 — local test build, not published yet)**
+> **Current handoff — 1 January 2027 (Freeside 1.0.2 build 15 — released)**
 >
 > **Branch and release state**
-> - **Do not publish build 12 until the user tests it and confirms.** Public `main`, tag `v1.0.1` and the GitHub Release remain at 1.0.1 build 11 for now.
-> - This working tree is `1.0.2` build `15` (`MARKETING_VERSION = 1.0.2`, `CURRENT_PROJECT_VERSION = 15`). After the user confirms, update the release 1.0.2, move tag/release from 1.0.1, and upload only the unsigned `Freeside.ipa` (no sha256 asset). Verify version/build and confirm no signing assets or personal identifiers are inside.
-> - Prior released build: 1.0.1 build 11 on public `main`, tag `v1.0.1` and GitHub Release.
+> - Freeside 1.0.2 is published on public `main`, tag `v1.0.2`, and the GitHub Release **Freeside 1.0.2** (latest asset: unsigned `Freeside.ipa`, build 15). Tag/release `v1.0.1` and `v1.0.0` remain for those versions.
+> - Version is `1.0.2` build `15` (`MARKETING_VERSION = 1.0.2`, `CURRENT_PROJECT_VERSION = 15`). Keep the release asset as the unsigned `Freeside.ipa` only (no sha256 asset), with no signing assets or personal identifiers inside.
 >
 > **Implemented on this branch**
 > - **Apple ID sign-in fix for January 2027:** uses serial `C02000010000`, migrates a saved identity from the old serial and re-provisions once, sends the current macOS client identity (`MacBookPro17,1`, `Mac OS X;27.2.1;26B131`, `com.apple.akd/1.0`, `akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0`), `X-Xcode-Version: 27.0 (27A5218g)` and `capp: Xcode` in `cpd`. User confirmed sign-in works with the new headers on device.
@@ -25,7 +24,7 @@
 >
 > **Device and testing state**
 > - The iPhone 13 Pro is on Freeside 1.0.1 build 11 (log header `Freeside 1.0.1 (11)`). Its build 11 log shows the fallback embedded profile UUID changed to `64ccd166-…` after the app was reinstalled, while installs with a matching SoundCloud profile and its current certificate succeeded; apps without their own profile (Duolingo, Twitch, WorkGlass) and even a Freeside reinstall under the matching profile failed with `0xe8008015` because the embedded fallback profile did not contain the current signing certificate. Build 11's `amfid` bypass was active (`[ipa] aidp apply=0`) in the same log, confirming the failure was the profile/certificate pair, not the app-id bypass. The 13 Pro has Freeside, SoundCloud, Spotify, Zeus and zContainer installed, which reproduced the four-app free-profile limit failure in build 7: `freehide` could only remove Freeside's marker and failed with `EPERM` on Zeus; build 8 addresses that.
-> - Current unsigned test IPA on the developer Mac Desktop: `Freeside-1.0.2-build15.ipa` (SHA-256 `cb894ae137bdbed3a9e4ffbc19da2158befdff8feb470a9628e73b9482e0caf8`). Published 1.0.1 build 11 remains at `17242ba93c9090ff5528e34ddd2d10e5adf77e3cacf20b6443f69475c24fcb53`; builds 12–14 were unpublished test builds. Do not commit IPAs or signing assets. Earlier test IPAs include `Freeside-1.0.1-build10.ipa` (`c57f9ef9…`), `Freeside-1.0.1-build9.ipa` (`93278ca8…`), `Freeside-1.0.1-build8.ipa` (`3295cde1…`), `Freeside-1.0.1-build7.ipa` (`0d46a292…`) and `Freeside-1.0.1-build3.ipa` (`25ac9006…`).
+> - Published 1.0.2 build 15 asset on the developer Mac Desktop: `Freeside-1.0.2-build15.ipa` (SHA-256 `cb894ae137bdbed3a9e4ffbc19da2158befdff8feb470a9628e73b9482e0caf8`). Published 1.0.1 build 11 remains at `17242ba93c9090ff5528e34ddd2d10e5adf77e3cacf20b6443f69475c24fcb53`; builds 12–14 were unpublished test builds. Do not commit IPAs or signing assets. Earlier test IPAs include `Freeside-1.0.1-build10.ipa` (`c57f9ef9…`), `Freeside-1.0.1-build9.ipa` (`93278ca8…`), `Freeside-1.0.1-build8.ipa` (`3295cde1…`), `Freeside-1.0.1-build7.ipa` (`0d46a292…`) and `Freeside-1.0.1-build3.ipa` (`25ac9006…`).
 > - The iPhone 15 Pro Max (`iPhone16,2`, iOS 27.0.1 24A446) is on the newest released 1.0.1 and installs work. After ~9 hours of Device Access running, its install log showed `[mient] installd not found` and install failed immediately with code `-30` even though `installd` had restarted as a new PID. Build 9 adds the PID-hash and checked-read process lookup fallback described above; verify a Spotify install on that device after updating it.
 > - `devicectl device info apps` may not list Freeside on the 13 Pro; `ideviceinstaller -u <udid> list` does. Device logs are read with `afcclient -u <udid> --container <freeside-bundle-id> get /Documents/freeside.log <dst>`.
 > - Direct local signing with the user's exported certificate currently has no matching `.mobileprovision` for the installed Freeside App ID containing the new certificate, so iLoader was left untouched and the stored iLoader key was restored. Do not press **Continue** on iLoader's “Maximum certificates reached” dialog; it can replace the current certificate.
@@ -124,7 +123,7 @@ Do not redo these; build on them.
   - `zsign` embeds the selected profile, signs all nested bundles/extensions, and installs via `MobileInstallation`.
 - App build:
   - `bash scripts/build_unsigned_ipa.sh` writes `build/Freeside.ipa`.
-  - Final unsigned IPA must remain version `1.0.1` build `11`, bundle `com.freeside.app`, no signing assets in the IPA.
+  - Final unsigned IPA must remain version `1.0.2` build `15`, bundle `com.freeside.app`, no signing assets in the IPA.
 
 ## What to add
 
