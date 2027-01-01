@@ -26,8 +26,8 @@
 >
 > **Existing open checks**
 > - Pairing has been tested against the Python stand-in and in the simulator, not yet through the real iPhone Settings pairing flow.
-> - Respring still needs device confirmation after the lara-f2 WebKit implementation.
-> - Clear-all data clears files plus shared/exclusive keychain items via the injected shim on next launch; final verification for apps that restore credentials from cloud/shared backups is still pending (see `docs/RESEARCH.md`).
+> - Respring still needs device confirmation.
+> - Clear-all data clears files and login credentials; final verification for apps that restore credentials from backups is still pending.
 
 
 ## The problem in plain words
