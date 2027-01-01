@@ -157,18 +157,27 @@ struct OptionsPage: View {
                 outcome
                 let startsFirst = Need.first(for: device) == .access
                 let needsProfile = changed.needsProfile
-                if startsFirst || needsProfile, canInstall, lostTweak == nil { StartsFirst(profile: needsProfile ? changed : nil) }
-                Pill(title: needsProfile ? "Create profile and \(isUpdate ? "update" : "install")" : buttonTitle(startsFirst),
-                     icon: needsProfile ? "verified" : startsFirst ? "access" : isUpdate ? "update" : "install", wide: true, loud: true) {
-                    var changed = library.find(app) ?? app
-                    changed.options = options
-                    if let onInstall {
-                        onInstall(changed)
-                    } else {
-                        show(.run(changed, isUpdate ? .update : .install, isSure: true))
+                let canRun = canInstall && lostTweak == nil
+                if startsFirst || needsProfile, canRun { StartsFirst(profile: needsProfile ? changed : nil) }
+                if changed.becomesSecondApp, canRun {
+                    let lead = needsProfile ? "Create profile and " : startsFirst ? "Start and " : ""
+                    VStack(spacing: 6) {
+                        Pill(title: lead.isEmpty ? "Update current one" : lead + "update current one",
+                             icon: "update", wide: true, loud: true) {
+                            run(replacingCurrent: true)
+                        }
+                        Pill(title: lead.isEmpty ? "Install a second one" : lead + "install a second one",
+                             icon: "copy", wide: true) {
+                            run(replacingCurrent: false)
+                        }
                     }
+                } else {
+                    Pill(title: needsProfile ? "Create profile and \(isUpdate ? "update" : "install")" : buttonTitle(startsFirst),
+                         icon: needsProfile ? "verified" : startsFirst ? "access" : isUpdate ? "update" : "install", wide: true, loud: true) {
+                        run(replacingCurrent: false)
+                    }
+                    .disabled(!canRun)
                 }
-                .disabled(!canInstall || lostTweak != nil)
                 if options.isChanged {
                     QuietButton(title: "Undo all changes", icon: "undo") { popup = undoAll }
                 }
@@ -397,6 +406,21 @@ struct OptionsPage: View {
         return startsFirst ? "Start and \(title.lowercased())" : title
     }
 
+    /// Starts the install from the options page. With a different Bundle ID
+    /// the person chooses whether the installed copy is replaced or kept.
+    private func run(replacingCurrent: Bool) {
+        var changed = library.find(app) ?? app
+        changed.options = options
+        changed.replacesBundle = replacingCurrent ? (app.installedBundle ?? app.bundle) : nil
+        if let onInstall {
+            onInstall(changed)
+        } else if replacingCurrent {
+            show(.run(changed, .update, isSure: true))
+        } else {
+            show(.run(changed, isUpdate ? .update : .install, isSure: true))
+        }
+    }
+
     /// Says in plain words what the button below does, so nobody has to guess.
     @ViewBuilder private var outcome: some View {
         Group {
@@ -407,7 +431,8 @@ struct OptionsPage: View {
             } else if let lostTweak {
                 Note(icon: "warning", color: Palette.warn, text: "\(lostTweak) is missing", more: "Add it again or remove it from the list")
             } else if changed.becomesSecondApp {
-                Note(icon: "copy", color: Palette.steel, text: "You get a second \(app.name) next to the one you have", more: "It has its own Bundle ID and starts empty")
+                Note(icon: "copy", color: Palette.steel, text: "\(app.shownName) is on this iPhone with another Bundle ID",
+                     more: "Update the one you have and keep its data, or install a second one next to it")
             } else if isUpdate, let version = app.update {
                 Note(icon: "update", color: Palette.steel,
                      text: options.isChanged ? "Updates to version \(version) with your changes" : "Updates to version \(version)",
@@ -435,6 +460,14 @@ struct OptionsPage: View {
     /// A tweak in the list whose file is not there any more.
     private var lostTweak: String? { options.tweaks.first { TweakFiles.size($0) == nil } }
 
+    /// The App ID that is on the Apple ID already for this app, if there is one.
+    private var existingAppID: String? {
+        let account = AppleAccount.shared
+        guard account.isSignedIn, account.isKnown else { return nil }
+        let own = profiles.appID(for: app.bundle)
+        return account.appIDs.first { $0.id == app.bundle || $0.id == own }?.id
+    }
+
     /// Signed in, turning it on without a profile opens the setup, and "Not now" turns it off again. Signed out it cannot be
     /// turned on at all, see `needsAccount`.
     private var usesProfile: Binding<Bool> {
@@ -443,8 +476,14 @@ struct OptionsPage: View {
             if new, isLocked { return signIn() }
             options.matchesProfileAppID = new
             // The next time it starts with its own again.
-            if !new { options.profileAppID = "" }
-            guard new, profile == nil else { return }
+            if !new {
+                options.profileAppID = ""
+                return
+            }
+            // An App ID on the Apple ID already is chosen right away. Its
+            // profile is fetched without the intro when it is not saved here.
+            if let existing = existingAppID { options.profileAppID = existing }
+            guard profile == nil else { return }
             // It can be switched on the sheet that explains it too, and that one has to go first.
             let waits = explained != nil
             Task {

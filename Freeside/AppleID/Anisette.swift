@@ -17,17 +17,17 @@ nonisolated struct Anisette: Sendable {
     let client: String
     /// The User-Agent that belongs to it. Apple wants both to fit together.
     let agent: String
-    /// X-Apple-I-SRL-NO. The same one the device was set up with, or Apple takes it for another device.
-    var serial = "0"
+    /// X-Apple-I-SRL-NO. Apple blocks old serials, so the sign-in identity rotates together with this value.
+    var serial = AnisetteIdentity.currentSerial
     var date = Date.now
 
-    /// The same device with a system that Apple still lets sign in. It has refused "macOS;" since November 2026 and takes the label
-    /// macOS itself sends, "Mac OS X;". Many servers also stand for a Mac from 2016, and those get no codes on trusted devices.
-    var currentClient: String {
-        client.replacing(/<(?:macOS|Mac OS X);(\d+)[^>]*>/) { match in
-            (Int(match.output.1) ?? 0) < 13 ? "<Mac OS X;26.6;25F84>" : match.output.0.replacing("<macOS;", with: "<Mac OS X;")
-        }
-    }
+    /// A current Mac identity. Apple rejects old serials and stale anisette client info; both come from the same
+    /// modern macOS identity, as Xcode and iLoader send it.
+    static let clientInfo = "<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
+    static let userAgent = "akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0"
+
+    var currentClient: String { Self.clientInfo }
+    var currentAgent: String { Self.userAgent }
 
     /// Everything Apple wants to know about the device, for the header of a request or inside of it.
     var fields: [String: String] {
@@ -55,9 +55,10 @@ nonisolated struct AnisetteIdentity: Codable, Equatable, Sendable {
     let identifier: Data
     /// Comes from Apple once and belongs to the identifier. Every server can work with it, so changing the server costs nothing.
     var provisioning: Data?
-    /// Nobody has this one, letters and zeros only. Since December 2026 Apple refuses most devices that are set up without any.
-    /// The other sideloading tools send the same. Nil on devices from before that.
-    var serial: String? = "C02000000000"
+    /// The serial Apple expects in X-Apple-I-SRL-NO. Apple started refusing the old `C02000000000`
+    /// value on 1 January 2027 (error -20970), so the identity rotates to this one.
+    static let currentSerial = "C02000010000"
+    var serial: String? = AnisetteIdentity.currentSerial
 
     init() { identifier = Data((0..<16).map { _ in UInt8.random(in: 0...255) }) }
 
@@ -134,7 +135,8 @@ actor AnisetteServer: AnisetteSource {
             throw AppleIDError.badAnswer("anisette headers")
         }
         return Anisette(oneTimePassword: password, machineID: machine, routing: routing, localUser: identity.localUser,
-                        deviceID: identity.deviceID, client: info.client_info, agent: info.user_agent, serial: identity.serial ?? "0")
+                        deviceID: identity.deviceID, client: Anisette.clientInfo, agent: Anisette.userAgent,
+                        serial: identity.serial ?? AnisetteIdentity.currentSerial)
     }
 
     // MARK: Setting it up, once
@@ -202,9 +204,9 @@ actor AnisetteServer: AnisetteSource {
     private func fromApple(_ url: URL, _ body: [String: String]?, _ identity: AnisetteIdentity, _ info: ClientInfo) async throws -> [String: Any] {
         var request = URLRequest(url: url, timeoutInterval: 10)
         let headers = [
-            "Content-Type": "text/x-xml-plist", "Accept": "*/*", "User-Agent": info.user_agent, "X-Mme-Client-Info": info.client_info,
+            "Content-Type": "text/x-xml-plist", "Accept": "*/*", "User-Agent": Anisette.userAgent, "X-Mme-Client-Info": Anisette.clientInfo,
             "X-Apple-I-MD-LU": identity.localUser, "X-Mme-Device-Id": identity.deviceID,
-            "X-Apple-I-SRL-NO": identity.serial ?? "0",
+            "X-Apple-I-SRL-NO": identity.serial ?? AnisetteIdentity.currentSerial,
             "X-Apple-I-Client-Time": Date.now.formatted(.iso8601), "X-Apple-I-TimeZone": "UTC", "X-Apple-Locale": "en_US"
         ]
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }

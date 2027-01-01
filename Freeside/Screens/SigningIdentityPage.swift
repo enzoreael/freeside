@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
-import Security
 import Darwin
 
 /// What Freeside currently has for signing IPAs on-device.
@@ -43,7 +42,9 @@ struct SigningIdentityStatus {
         let cert: String
         let certReady: Bool
         if has(docs, "signing.p12") {
-            cert = "Added"; certReady = true
+            // A wrong password shows here and not only while installing.
+            certReady = SigningCertificate.current() != nil
+            cert = certReady ? "Added" : "Add it again"
         } else if has(docs, "signing_cert.pem") && has(docs, "signing_key.pem") {
             cert = "Added"; certReady = true
         } else if has(docs, "signing_cert.pem") {
@@ -148,18 +149,19 @@ enum SigningIdentityImport {
         return true
     }
 
+    /// Takes the place of whatever was there. When something goes wrong the old one is back. Check the password before.
     @discardableResult
     static func saveP12(_ data: Data, password: String) -> Bool {
-        let fm = FileManager.default
-        try? fm.createDirectory(at: docs, withIntermediateDirectories: true)
-        for old in ["signing_cert.pem", "signing_key.pem", "signing.p12", "signing_p12_password"] {
-            try? fm.removeItem(at: docs.appendingPathComponent(old))
-        }
-        guard writeSynced(data, to: docs.appendingPathComponent("signing.p12")),
-              writeSynced(Data(password.utf8), to: docs.appendingPathComponent("signing_p12_password")) else {
+        let places = (file: docs.appendingPathComponent("signing.p12"), password: docs.appendingPathComponent("signing_p12_password"))
+        let old = (file: try? Data(contentsOf: places.file), password: try? Data(contentsOf: places.password))
+        guard writeSynced(data, to: places.file), writeSynced(Data(password.utf8), to: places.password) else {
+            for (data, place) in [(old.file, places.file), (old.password, places.password)] {
+                if let data { writeSynced(data, to: place) } else { try? FileManager.default.removeItem(at: place) }
+            }
             return false
         }
-        // Also sync the two PEM slots so a failed import cannot leave stale files.
+        // Only now, so there is always one that works.
+        for other in ["signing_cert.pem", "signing_key.pem"] { try? FileManager.default.removeItem(at: docs.appendingPathComponent(other)) }
         let dfd = open(docs.path, O_RDONLY)
         if dfd >= 0 { fsync(dfd); close(dfd) }
         NotificationCenter.default.post(name: .signingIdentityChanged, object: nil)
@@ -193,7 +195,16 @@ enum SigningIdentityImport {
               !data.isEmpty else {
             return .nothingCameBack
         }
-        guard validate(data, password: password) else { return .wrongPassword }
+        do {
+            let certificate = try SigningCertificate.open(data, password: password)
+            guard !SigningCertificate.hasExpired(certificate) else { return .expired }
+        } catch SigningCertificate.Problem.wrongPassword {
+            return .wrongPassword
+        } catch SigningCertificate.Problem.noKey {
+            return .noKey
+        } catch {
+            return .wrongCertificateFile
+        }
         return saveP12(data, password: password) ? nil : .notSaved
     }
 
@@ -206,36 +217,29 @@ enum SigningIdentityImport {
     /// Opens the .p12 with its password, the same check the signing engine
     /// needs, so a wrong password is caught before the file is saved.
     static func validate(_ data: Data, password: String) -> Bool {
-        var items: CFArray?
-        let options = [kSecImportExportPassphrase as String: password] as CFDictionary
-        let status = SecPKCS12Import(data as CFData, options, &items)
-        guard status == errSecSuccess, let items else { return false }
-        return CFArrayGetCount(items) > 0
+        guard let certificate = try? SigningCertificate.open(data, password: password) else { return false }
+        return !SigningCertificate.hasExpired(certificate)
     }
 }
 
 /// Your certificate and profile. Picking the files first, other apps second.
 struct SigningIdentityPage: View {
-    private struct PendingP12 {
-        let name: String
-        let data: Data
-    }
-
     /// A problem handed over by the store callback, shown once the page is up.
     var startupProblem: SigningProblem?
     @State private var status = SigningIdentityStatus.current()
-    /// One picker for both. With two of them on a page SwiftUI only opens the last one.
-    private enum Wanted { case certificate, profile }
-    @State private var wanted = Wanted.certificate
+    /// Creating, adding and showing the certificate.
+    @State private var sheet: CertificateSheet.Start?
+    /// Only for the profile. With two pickers on a page SwiftUI only opens the last one.
     @State private var isPicking = false
     @State private var popup: Popup?
     @State private var profiles: [SigningProfile] = []
+    private let account = AppleAccount.shared
 
     private var container: ContainerRuntime.Kind? { ContainerRuntime.kind }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text("Freeside signs apps with your own certificate. It never leaves this iPhone")
+            Text("Freeside signs apps with your own certificate. It stays on this iPhone unless you export it")
                 .style(.line, Palette.quiet)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 18)
@@ -264,16 +268,23 @@ struct SigningIdentityPage: View {
                 }
             }
 
-            Group {
-                GroupCard(title: status.certReady ? "Add files" : "Pick the files") {
-                    choice("key", "Certificate", "A .p12 file or .pem and .key") { pick(.certificate) }
-                    choice("verified", "Profile", "A .mobileprovision file for an app") { pick(.profile) }
-                }
+            CertificateCard(sheet: $sheet)
 
+            Group {
                 GroupCard(title: "Or get it from") {
                     choice("sidestore", "SideStore") { openStore(.sideStore) }
                     choice("altstore", "AltStore") { openStore(.altStore) }
                     choice("zeus", "Zeus") { popup = zeus }
+                }
+
+                GroupCard(title: "Profile") {
+                    choice("folder", "Add a file", "A .mobileprovision file") { isPicking = true }
+                    NavigationLink { AccountPage() } label: {
+                        Row(icon: account.isSignedIn ? "account" : "apple",
+                            title: account.isSignedIn ? account.shownName : "Sign in with Apple ID",
+                            line: "Freeside creates profiles for you") { Chevron() }
+                    }
+                    .buttonStyle(Pressable())
                 }
             }
             .disabled(container != nil)
@@ -305,17 +316,9 @@ struct SigningIdentityPage: View {
             profiles = SigningProfileCatalog.profiles
         }
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.data]) { result in
-            switch wanted {
-            case .certificate: handleCertificate(result)
-            case .profile: handleProfile(result)
-            }
+            handleProfile(result)
         }
         .popup($popup)
-    }
-
-    private func pick(_ file: Wanted) {
-        wanted = file
-        isPicking = true
     }
 
     private var zeus: Popup {
@@ -328,7 +331,7 @@ struct SigningIdentityPage: View {
             ],
             choices: [
                 .init(title: "Open Zeus", icon: "open") { openZeus() },
-                .init(title: "Pick the file", icon: "folder", look: .second) { pick(.certificate) }
+                .init(title: "Pick the file", icon: "folder", look: .second) { sheet = .add }
             ]
         )
     }
@@ -345,18 +348,10 @@ struct SigningIdentityPage: View {
         var popup = Popup.problem(problem.title, problem.text)
         // Picking the file is always the way around it.
         if case .notInstalled = problem {
-            popup.choices = [.init(title: "Pick the file", icon: "folder") { pick(.certificate) }]
+            popup.choices = [.init(title: "Pick the file", icon: "folder") { sheet = .add }]
             popup.cancel = "Close"
         }
         show(popup)
-    }
-
-    private func askForPassword(_ file: PendingP12) {
-        show(Popup(
-            icon: "key", color: Palette.steel, title: "Certificate password",
-            text: "You got it when you exported \(file.name). Leave it empty if there was none",
-            field: .init(prompt: "Password", done: "Add certificate") { save(file, password: $0) }
-        ))
     }
 
     private func choice(_ icon: String, _ title: String, _ line: String? = nil, _ action: @escaping () -> Void) -> some View {
@@ -392,37 +387,6 @@ struct SigningIdentityPage: View {
         }
     }
 
-    private func handleCertificate(_ result: Result<URL, Error>) {
-        switch result {
-        case .failure:
-            report(.unreadable)
-        case .success(let url):
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url) else {
-                report(.unreadable)
-                return
-            }
-            let ext = url.pathExtension.lowercased()
-            if ext == "p12" || ext == "pfx" || data.starts(with: [0x30, 0x82]) {
-                askForPassword(PendingP12(name: url.lastPathComponent, data: data))
-                return
-            }
-            guard ext == "pem" || ext == "crt" || ext == "cer" || ext == "key" else {
-                report(.wrongCertificateFile)
-                return
-            }
-            let text = String(data: data, encoding: .utf8) ?? ""
-            if text.contains("PRIVATE KEY") {
-                savePEM(data, name: "signing_key.pem")
-            } else if text.contains("CERTIFICATE") {
-                savePEM(data, name: "signing_cert.pem")
-            } else {
-                report(.wrongCertificateFile)
-            }
-        }
-    }
-
     private func handleProfile(_ result: Result<URL, Error>) {
         switch result {
         case .failure:
@@ -451,32 +415,6 @@ struct SigningIdentityPage: View {
                 report(.notSaved)
             }
         }
-    }
-
-    private func savePEM(_ data: Data, name: String) {
-        let fm = FileManager.default
-        try? fm.createDirectory(at: docs, withIntermediateDirectories: true)
-        for old in ["signing.p12", "signing_p12_password"] {
-            try? fm.removeItem(at: docs.appendingPathComponent(old))
-        }
-        if SigningIdentityImport.writeSynced(data, to: docs.appendingPathComponent(name)) {
-                status = SigningIdentityStatus.current()
-            NotificationCenter.default.post(name: .signingIdentityChanged, object: nil)
-        } else {
-            report(.notSaved)
-        }
-    }
-
-    private func save(_ file: PendingP12, password: String) {
-        guard SigningIdentityImport.validate(file.data, password: password) else {
-            report(.wrongPassword)
-            return
-        }
-        if !SigningIdentityImport.saveP12(file.data, password: password) {
-            report(.notSaved)
-            return
-        }
-        status = SigningIdentityStatus.current()
     }
 
     private func removeImported() {

@@ -5,7 +5,7 @@ import Foundation
 ///
 /// Map every error of the engine to one of these. Put the technical text in the log, never on screen.
 enum Problem: String, CaseIterable, Hashable {
-    case certificateExpired, certificateRevoked, certificatePassword
+    case certificateExpired, certificateRevoked, certificatePassword, certificateLimit
     case profileExpired, profileMismatch, bundleInUse, signingMissing
     case brokenFile, needsNewerSystem, otherDevices
     case noSpace, offline, tookTooLong, accessStopped
@@ -40,6 +40,7 @@ enum Problem: String, CaseIterable, Hashable {
         case .certificateExpired: "Your certificate has expired so add a new one"
         case .certificateRevoked: "Apple turned off your certificate so add a new one"
         case .certificatePassword: "The password of your certificate is wrong so add it again"
+        case .certificateLimit: "Apple has no certificate slots left for this Apple ID so remove an old certificate on its website first"
         case .profileExpired: "Your profile has expired so add a new one"
         case .profileMismatch: "Your profile is for another app so turn on Use profile App ID"
         case .bundleInUse: "Freeside couldn't replace the app with this Bundle ID and keep its data so free up some space and try again or change the Bundle ID"
@@ -69,6 +70,7 @@ enum Problem: String, CaseIterable, Hashable {
     var fix: Fix? {
         switch self {
         case .certificateExpired, .certificateRevoked, .certificatePassword, .profileExpired, .signingMissing: .signing
+        case .certificateLimit: .terms
         case .profileMismatch, .bundleInUse, .needsNewerSystem, .otherDevices: .options
         case .accessStopped: .access
         case .accessKeepsFailing: .restart
@@ -112,7 +114,8 @@ extension Problem {
         case .noDeviceID, .badDevice: .unknownIPhone
         case .noAnisette, .anisetteRejected, .busy, .tooManyTries: .appleBusy
         case .tooSlow: .tookTooLong
-        case .badAppID, .tooManyCertificates, .badAnswer, .apple, nil: (error as? CocoaError)?.code == .fileWriteOutOfSpace ? .noSpace : .unknown
+        case .tooManyCertificates: .certificateLimit
+        case .badAppID, .badAnswer, .apple, nil: (error as? CocoaError)?.code == .fileWriteOutOfSpace ? .noSpace : .unknown
         }
     }
 
@@ -225,6 +228,9 @@ enum SigningProblem: Hashable {
     case unreadable, notSaved
     case wrongCertificateFile, wrongProfileFile
     case wrongPassword
+    /// Only the certificate is in the file, or the key belongs to another one.
+    case noKey, wrongKey
+    case expired
 
     var title: String {
         switch self {
@@ -234,7 +240,10 @@ enum SigningProblem: Hashable {
         case .notSaved: "That couldn't be saved"
         case .wrongCertificateFile: "That isn't a certificate"
         case .wrongProfileFile: "That isn't a profile"
-        case .wrongPassword: "Wrong password"
+        case .wrongPassword: "Wrong password so try again"
+        case .noKey: "That file has no key in it"
+        case .wrongKey: "That key belongs to another certificate"
+        case .expired: "That certificate has expired"
         }
     }
 
@@ -247,6 +256,9 @@ enum SigningProblem: Hashable {
         case .wrongCertificateFile: "Pick a file that ends in .p12 or .pem or .key"
         case .wrongProfileFile: "Pick a file that ends in .mobileprovision"
         case .wrongPassword: "Check it where you exported the certificate and try again"
+        case .noKey: "Export it again together with its key"
+        case .wrongKey: "Pick the two files that came together"
+        case .expired: "Create a new one or pick another file"
         }
     }
 }

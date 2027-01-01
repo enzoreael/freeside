@@ -10,8 +10,16 @@ nonisolated struct AppleKeychain: AnisetteIdentityStore {
     func save(_ account: SavedAccount?) { write("account", account.flatMap { try? JSONEncoder().encode($0) }) }
 
     /// The same device every time. Signing out does not change it, or Apple would ask for a code more often.
+    /// An identity saved with an older serial is moved to the current serial and provisioned again once.
     func load() -> AnisetteIdentity {
-        if let known = read("device").flatMap({ try? JSONDecoder().decode(AnisetteIdentity.self, from: $0) }) { return known }
+        if var known = read("device").flatMap({ try? JSONDecoder().decode(AnisetteIdentity.self, from: $0) }) {
+            if known.serial != AnisetteIdentity.currentSerial {
+                known.serial = AnisetteIdentity.currentSerial
+                known.provisioning = nil
+                save(known)
+            }
+            return known
+        }
         let new = AnisetteIdentity()
         save(new)
         return new

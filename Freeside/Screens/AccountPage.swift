@@ -18,6 +18,7 @@ struct AccountPage: View {
     @State private var creating: AppItem?
     @State private var popup: Popup?
     @State private var gone: Gone?
+    @State private var certificate: CertificateSheet.Start?
 
     /// Installed or saved, and without a profile of their own.
     private var without: [AppItem] { library.apps.filter { $0.canBeChanged && profiles.match($0) == nil } }
@@ -25,6 +26,7 @@ struct AccountPage: View {
     var body: some View {
         VStack(spacing: 22) {
             if let email = account.email { signedIn(email) } else { signedOut }
+            CertificateCard(sheet: $certificate)
             if account.isSignedIn { profileList }
             phone
             GroupCard(title: "Signing in") {

@@ -25,6 +25,14 @@ engine or by the lara-f2 / lara-nonce base it builds on.
   opening a path that the sandbox denies outside the escape and is used for
   the file work needed around signing and installation. It is data-only; do
   not use `sbx_remove_sandbox_proc` or mutate the process's `ucred`.
+- **Robust daemon lookup after long uptime.** Process discovery normally walks
+  the `allproc` list with `ds_kread`. After a long-running session, a restarted
+  daemon such as `installd` can sit past an unhealthy list entry, and unchecked
+  name reads can silently return zeroes, making the walk miss it; Freeside then
+  failed the install immediately with code `-30` (`installd not found`). Freeside
+  now reads `p_name` with checked reads and retries, and falls back to scanning
+  the kernel PID hash table (`socket_pid_hash_descriptor`) to find the daemon
+  without relying on the linked list.
 - **Installation SPI redirection.** Installd's SPI entitlement checks can be
   redirected for the duration of Freeside's own install and uninstall calls
   and restored right afterwards. Keeping the window narrow leaves normal
@@ -38,23 +46,27 @@ engine or by the lara-f2 / lara-nonce base it builds on.
   - When the cached set exists, `ds_free_bypass` lowers its `used` count from
     3 to 2 so the limit check in
     `_onQueue_addReferenceForApplicationIdentifier:bundle:error:` passes.
-  - When the cache is empty (for example right after an uninstall), Freeside
-    temporarily removes the xattr from its own bundle, the only app bundle the
-    app sandbox allows it to modify. The bundle's APFS fsnode owner is changed
-    to mobile in memory through the kernel R/W engine while the xattr is
-    removed and restored; the process credentials are never touched. With
-    Freeside's identifier hidden at most two validated identifiers remain for
-    installd's lazy discovery, the new app is accepted and the xattr is put
-    back right after the install.
+  - When the cache is empty (for example right after an uninstall or a
+    reboot), Freeside hides free-profile identifiers from installed bundles
+    until at most two distinct validated identifiers remain for installd's
+    lazy discovery, then restores the xattrs after the install. Removing the
+    xattr from another app's bundle requires more than the sandbox escape:
+    `removexattr` still fails with `EPERM` when the bundle directory has
+    restrictive APFS flags or mode bits. Freeside therefore temporarily edits
+    the bundle's APFS fsnode through the kernel R/W engine — owner to mobile,
+    mode `0755`, and clears `UF_IMMUTABLE`/`SF_IMMUTABLE`/`UF_APPEND`/
+    `SF_APPEND`/`UF_DATAVAULT`/`SF_RESTRICTED`, `internal_flags` and
+    `ino_flags_ext` — removes the xattr (with a sandbox path-token fallback if
+    still denied), and restores the original fsnode metadata immediately. The
+    process credentials are never touched. A failed app is skipped and the
+    loop continues to other identifiers, so four or more sideloaded apps are
+    handled as well. The same metadata prepare/restore path is used when the
+    xattr is put back after the install.
   - Do not patch installd's executable code: iOS 27's TXM kills installd with
     a codesigning `Invalid Page` fault as soon as a modified text page runs
     (and the modified shared-cache page keeps crashing installd after a
     restart until the phone reboots). Do not mutate `ucred` uid fields or the
     `l_sandbox` pointer either; both panicked the kernel on iOS 27.
-  - The sandbox blocks writes to other apps' bundles, so if more than three
-    distinct validated identifiers exist while the tracker cache is empty,
-    only Freeside's own identifier can be hidden; the normal three-app state
-    and the cached-set path are fully handled.
   - The expiry preference is written for every profile UUID Freeside might
     use.
 - **Runtime app-group and App ID shim.** A dylib injected into target apps
@@ -248,6 +260,50 @@ needs for profile creation and uses the same `private_key`/`public_key`/
 `NSBonjourServices` and `NSLocalNetworkUsageDescription`; `UIBackgroundModes`
 with `audio` keeps the process alive while Settings is in front. Below iOS 27
 only importing an existing pairing file works.
+
+## Apple sign-in identity rotation (January 2027)
+
+On 1 January 2027 Apple began rejecting the anisette serial
+`X-Apple-I-SRL-NO: C02000000000` with error `-20970` before checking the
+password. Every client sharing that serial failed. Freeside now uses
+`C02000010000`, migrates saved identities to the new serial once and
+re-provisions them, and sends the current macOS client identity
+(`MacBookPro17,1`, `Mac OS X;27.2.1;26B131`, `com.apple.akd/1.0`,
+`akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0`) plus `capp: Xcode` in `cpd`,
+matching the iLoader 2.4.9 / isideload 1.0.4 fix.
+
+## Certificate creation and export (1.0.1)
+
+`CertificateSheet` is the single sheet for creating, adding, showing and saving
+the signing certificate from both Signing and Account. Creating a certificate
+runs `AppleAccount.makeCertificate` → `AppleIDService.makeCertificate`
+(`Freeside/AppleID/`):
+`CertificateRequest` makes an RSA 2048 key and PKCS#10 CSR on the iPhone,
+`DeveloperPortal.add` submits it (`ios/submitDevelopmentCSR.action`) and polls
+the team certificate list for the certificate whose public key matches the
+request. The sheet then joins the certificate and key with `PKCS12.make`
+(Triple DES + SHA-1, read by iOS, OpenSSL and LibreSSL), verifies the result
+with `SecPKCS12Import`, and saves `Documents/signing.p12` and
+`Documents/signing_p12_password` through the transactional
+`SigningIdentityImport.saveP12`. A saved certificate is used right away and
+the sheet shows its password and offers **Save a copy** through the system
+file exporter.
+
+When Apple reports no room for another certificate (`3250` with a limit
+message or `7460`), the sheet lists the certificates already on the account
+and lets the person choose exactly which one to revoke before creating the
+new one; Freeside never revokes one by itself. `DeveloperCertificate` keeps
+Apple's `machineName` so the list is readable. `SigningProfileCatalog` /
+`SigningProfiles` only keep profiles that match the current certificate, so a
+profile for the old certificate is not reused after creating a new one.
+
+Adding a file accepts `.p12` or PEM certificate and key files (together or one
+after the other), detected by content rather than extension. `CertificateFile`
+parses DER/PEM certificate, PKCS#1 or PKCS#8 key, and `.p12`; the password, key
+match and expiry are checked with `SigningCertificate.open`, `belongs` and
+`hasExpired` before `saveP12` replaces anything. If saving fails, the old
+`.p12` and its password are restored. A `.p12` that does not open now shows
+**Add it again** in Signing instead of a false **Added**.
 
 ## Clearing app data and keychain login
 

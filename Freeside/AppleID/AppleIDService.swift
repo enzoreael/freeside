@@ -179,14 +179,15 @@ actor AppleIDService {
         }
     }
 
-    /// For whoever has no certificate yet. Nothing in the app calls it so far, and it never revokes another one.
-    func makeCertificate(machine: String = "Freeside", in folder: URL = .documentsDirectory) async throws -> Data {
+    // MARK: Certificates
+
+    func certificates() async throws -> [DeveloperCertificate] { try await signedIn { try await $0.certificates($1) } }
+
+    /// DER. `old` is taken away first when Apple has no room for another one.
+    func makeCertificate(_ request: CertificateRequest, replacing old: DeveloperCertificate? = nil, machine: String = "Freeside") async throws -> Data {
         try await signedIn { portal, team in
-            let request = try CertificateRequest()
-            let new = try await portal.add(request, machine: machine, to: team)
-            guard let content = new.content else { throw AppleIDError.badAnswer("apple certificates") }
-            try SigningCertificate.save(content, request, in: folder)
-            return content
+            if let old { try await portal.revoke(old, of: team) }
+            return try await portal.add(request, machine: machine, to: team)
         }
     }
 }

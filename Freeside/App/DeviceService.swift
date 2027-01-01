@@ -330,11 +330,15 @@ final class DeviceService {
     /// Signs and installs an IPA that is already on disk. Returns the installed
     /// bundle identifier.
     @discardableResult
-    func install(path: String, options: InstallOptions, profilePath: String = "",
+    func install(path: String, options: InstallOptions, profilePath: String = "", replacingBundleID: String = "",
                  progress: @escaping @MainActor (Int) -> Void) async throws -> String {
         guard prepared else { throw DeviceServiceError.notVerified }
         guard FileManager.default.fileExists(atPath: path) else { throw DeviceServiceError.missingFile }
 
+        // A previous install leaves its last stage in the engine. Clear it on
+        // the engine queue before starting this one, or the poll loop below can
+        // show that old "installing" stage and then jump back to preparing.
+        _ = await DeviceService.onQueue(queue) { ds_reset_stage() }
         progress(0)
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
@@ -350,8 +354,10 @@ final class DeviceService {
                 return
             }
             ds_set_signing_profile_path(profilePath)
+            replacingBundleID.withCString { ds_set_replace_bundle_id($0) }
             DeviceService.applyInstallOptions(optionsCopy)
             let rc = path.withCString { ds_ipa_install_path($0) }
+            ds_set_replace_bundle_id("")
             ds_set_signing_profile_path("")
             ds_suspend_carrier()
             ds_log_footprint("installed")
@@ -362,9 +368,11 @@ final class DeviceService {
         var ticks = 0
         while box.get() == nil {
             let stage = Int(ds_get_stage())
-            if stage != lastStage {
+            // The install only moves forward; ignore the idle marker and any
+            // late value from an earlier run.
+            if stage >= 0, stage > lastStage {
                 lastStage = stage
-                progress(min(max(stage, 0), 3))
+                progress(min(stage, 3))
             }
             // Keep the polling loop responsive without busy-waiting.
             await DeviceService.pause(120)
@@ -416,6 +424,7 @@ final class DeviceService {
         } catch {
             throw DeviceServiceError.downloadFailed
         }
+        syncFileToDisk(dest)
         return dest.path
     }
 
@@ -449,6 +458,8 @@ final class DeviceService {
     /// If this app process no longer has kernel R/W (for example right after a
     /// relaunch), the service is brought up first so Panic still works.
     func forcePanic() async -> Bool {
+        // A kernel panic leaves no time for a later defaults flush.
+        UserDefaults.standard.synchronize()
         let ready = await DeviceService.onQueue(queue) { ds_is_ready() }
         if !ready {
             let profileOK = await DeviceService.onQueue(queue) { () -> Bool in

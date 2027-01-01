@@ -12,10 +12,11 @@ nonisolated struct DeveloperDevice: Equatable, Sendable {
     let name: String
 }
 
-nonisolated struct DeveloperCertificate: Equatable, Sendable {
+nonisolated struct DeveloperCertificate: Identifiable, Equatable, Sendable {
     let id: String
     let name: String
-    let machineID: String?
+    /// What made it, such as "AltStore" or the name of a Mac.
+    let machine: String?
     /// DER. This is what a profile lists, so it is also what is compared.
     let content: Data?
 }
@@ -88,23 +89,44 @@ nonisolated struct DeveloperPortal: Sendable {
         return data.compactMap { item in
             guard let id = item["id"] as? String, let about = item["attributes"] as? [String: Any] else { return nil }
             return DeveloperCertificate(
-                id: id, name: about["name"] as? String ?? "", machineID: about["machineId"] as? String,
+                id: id, name: about["name"] as? String ?? "", machine: about["machineName"] as? String,
                 content: (about["certificateContent"] as? String).flatMap { Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }
             )
         }
     }
 
-    /// Apple only allows a few at a time. Freeside never revokes one by itself, because that stops the apps other tools signed.
-    func add(_ request: CertificateRequest, machine: String, to team: DeveloperTeam) async throws -> DeveloperCertificate {
-        let id = UUID().uuidString
+    /// Apple only allows a few at a time. Freeside never takes one away by itself, because that stops the apps signed with it.
+    func add(_ request: CertificateRequest, machine: String, to team: DeveloperTeam) async throws -> Data {
         do {
-            _ = try await ask("ios/submitDevelopmentCSR.action", team, ["csrContent": request.pem, "machineId": id, "machineName": machine])
-        } catch AppleIDError.apple(let number, _) where [3250, 7460].contains(number) {
+            _ = try await ask("ios/submitDevelopmentCSR.action", team, ["csrContent": request.pem, "machineId": UUID().uuidString, "machineName": machine])
+        } catch AppleIDError.apple(let number, let text) where Self.isFull(number, text) {
             throw AppleIDError.tooManyCertificates
         }
-        // The answer has no content, the list does.
-        guard let new = try await certificates(team).first(where: { $0.machineID == id }) else { throw AppleIDError.badAnswer("apple certificates") }
-        return new
+        // The answer has no content, the list does. Sometimes only a moment later, and then it must not get lost: it counts already.
+        var problem: Error = AppleIDError.badAnswer("apple certificates")
+        for wait in [0, 1, 2, 3] {
+            try await Task.sleep(for: .seconds(wait))
+            do {
+                let all = try await certificates(team).compactMap(\.content)
+                if let new = all.first(where: { SigningCertificate.openKey(of: $0) == request.openKey }) { return new }
+            } catch AppleIDError.signedOut { throw AppleIDError.signedOut } catch { problem = error }
+        }
+        throw problem
+    }
+
+    /// 3250 can also be a request Apple does not understand. Then replacing a certificate would be for nothing, so the text decides.
+    static func isFull(_ number: Int, _ text: String) -> Bool {
+        let low = text.lowercased()
+        return number == 7460 || number == 3250 && ["already have", "maximum", "limit", "pending"].contains(where: low.contains)
+    }
+
+    /// Apps signed with it stop opening, so only after somebody said yes to exactly this one.
+    func revoke(_ certificate: DeveloperCertificate, of team: DeveloperTeam) async throws {
+        do {
+            _ = try await askServices("certificates/\(certificate.id)", "DELETE", [URLQueryItem(name: "teamId", value: team.id)])
+        } catch AppleIDError.apple(404, _) {
+            // Gone already, for example from the try before. That is what we wanted.
+        }
     }
 
     // MARK: App IDs
@@ -162,7 +184,7 @@ nonisolated struct DeveloperPortal: Sendable {
     private func headers(_ type: String) async throws -> [String: String] {
         try await anisette().headers.merging([
             "Content-Type": type, "Accept": type, "Accept-Language": "en-us", "User-Agent": "Xcode",
-            "X-Apple-App-Info": "com.apple.gs.xcode.auth", "X-Xcode-Version": "26.0 (17A324)",
+            "X-Apple-App-Info": "com.apple.gs.xcode.auth", "X-Xcode-Version": "27.0 (27A5218g)",
             "X-Apple-I-Identity-Id": session.dsid, "X-Apple-GS-Token": session.token
         ]) { $1 }
     }
@@ -195,6 +217,9 @@ nonisolated struct DeveloperPortal: Sendable {
         request.setValue(method, forHTTPHeaderField: "X-HTTP-Method-Override")
         let (data, response) = try await web.data(request)
         if response.statusCode == 401 { throw AppleIDError.signedOut }
+        // Nothing to say after deleting something.
+        if data.isEmpty, (200..<300).contains(response.statusCode) { return [:] }
+        if data.isEmpty { throw AppleIDError.apple(response.statusCode, "") }
         guard let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { throw AppleIDError.badAnswer("apple \(path)") }
         if let first = (answer["errors"] as? [[String: Any]])?.first {
             throw Self.problem(Plist.number(first["status"]) ?? response.statusCode, first["detail"] as? String ?? first["title"] as? String ?? "")

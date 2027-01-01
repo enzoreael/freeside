@@ -135,7 +135,7 @@ actor GrandSlam {
         headers["User-Agent"] = device.agent
         headers["X-Apple-Identity-Token"] = Data("\(identity.dsid):\(identity.token)".utf8).base64EncodedString()
         headers["X-Apple-App-Info"] = Self.app
-        headers["X-Xcode-Version"] = "26.0 (17A324)"
+        headers["X-Xcode-Version"] = "27.0 (27A5218g)"
         headers["Accept-Language"] = "en-us"
         headers.merge(Self.whoAsks) { $1 }
         headers["Accept"] = accept ?? (body == nil ? "text/x-xml-plist" : "application/json")
@@ -224,6 +224,7 @@ actor GrandSlam {
         for (name, value) in ["bootstrap": true, "icscrec": true, "pbe": false, "prkgen": true] { about[name] = value }
         about["svct"] = "iCloud"
         about["loc"] = "en_US"
+        about["capp"] = "Xcode"
         request["cpd"] = about
         var post = URLRequest(url: addresses.service)
         post.httpMethod = "POST"

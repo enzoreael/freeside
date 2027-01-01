@@ -81,6 +81,7 @@ Simple first. Show what matters and nothing else.
 | Path | Contents |
 | --- | --- |
 | `Freeside/App/FreesideApp.swift` | Tabs, sheet routing, launch and scene lifecycle, share and signing callbacks |
+| `Freeside/AppleID/` | Apple ID sign-in, Anisette, SRP, developer portal, profiles, certificate CSR/join and PKCS#12 writer |
 | `Freeside/App/AppLibrary.swift` | Installed, saved, pending update and archived IPA state, remembered install options, real device reload |
 | `Freeside/App/Device.swift` | Device access, profile and compatibility status, two-strike access failure |
 | `Freeside/App/DeviceService.swift` | Engine wrapper: prepare, install, uninstall, apps, IPA info, open, respring, panic, lifecycle |
@@ -90,7 +91,7 @@ Simple first. Show what matters and nothing else.
 | `Freeside/App/TweakFiles.swift` | Saved tweaks in Documents/Tweaks: add, list, size, move aside and undo delete |
 | `Freeside/Sources/` | Source model, AltStore reader with screenshots and release metadata, starter sources, saved catalogs |
 | `Freeside/DesignSystem/` | Colors, type, steel gradient, swallow, rows, flat cards, glass sheets, pop-ups, info sheets, app details, progress sheets, blur and picture loader |
-| `Freeside/Screens/` | Home, Apps, Sources, Signing, Settings, Logs, Tweaks, app and options pages, and add/install/verify/update sheets |
+| `Freeside/Screens/` | Home, Apps, Sources, Signing, Account, Settings, Logs, Tweaks, app and options pages, and add/install/verify/update/certificate sheets |
 | `Freeside/Engine/` | Local service engine and signed offset profile fallback |
 
 ## Library flow
@@ -112,14 +113,20 @@ Simple first. Show what matters and nothing else.
    the app came with. Options are remembered per original IPA Bundle ID, so
    updates and Install again reuse them. All profiles (imported or created with
    the optional Apple ID account) are kept and matched to an app by its Bundle
-   ID (exact, free-team suffix, then wildcard); the active profile is the
-   fallback. **Use profile App ID** is off by default; when it is on the app and
-   its extensions use the matching profile's explicit App ID, and when it is off
-   the app's own Bundle ID is kept. Installing with it off never needs an Apple
+   ID (exact, free-team suffix, then wildcard); Freeside's/imported default
+   profile is the fallback even when Apple-ID-created per-app profiles exist.
+   **Use profile App ID** is off by default; when it is on the app and its
+   extensions use the matching profile's explicit App ID, and when it is off the
+   app's own Bundle ID is kept. Turning it on selects an App ID already on the
+   Apple ID and fetches its profile directly instead of showing the create intro.
+   Installing with it off never needs an Apple
    ID; free Apple accounts allow 10 new App IDs per rolling 7 days and reusing
    an existing App ID costs no slot. Installed apps
    reach options from the button next to **Uninstall** at the bottom of the page
-   (`AppPage.manage`). When an update is waiting and the Bundle ID stays the same,
+   (`AppPage.manage`). Changing the Bundle ID or profile App ID of an installed
+   app offers **Update current one** (replace the old app and carry its data to
+   the new Bundle ID) or **Install a second one**. When an update is waiting and
+   the Bundle ID stays the same,
    the button says **Update** (`OptionsPage.isUpdate`) and the newer IPA and chosen
    options go in together (`AppLibrary.sourceForInstall`). The Bundle ID row and value are blue.
    The note under the Identity card keeps its height and never moves the page: it
@@ -194,7 +201,13 @@ Simple first. Show what matters and nothing else.
 - Signing (`SigningIdentityPage`) has a real certificate password check
   (`SecPKCS12Import`). A SideStore/AltStore callback without a certificate shows
   **No certificate came back**, a wrong password shows **Wrong password**, and
-  problems open as `Popup`s on the page.
+  problems open as `Popup`s on the page. `CertificateCard` opens the single
+  `CertificateSheet` for creating a certificate with Apple ID, adding a
+  `.p12`/PEM pair, or showing the password and saving a copy (the password text
+  supports long-press selection and a **Copy Password** context menu); the same card is
+  on Account. If Apple has no room for another certificate the sheet lists them
+  and revokes only the chosen one. Added files are checked for password, key
+  match and expiry before saving, and a failed save keeps the old certificate.
 - Debug builds have DirectScreen launch arguments (`-screen signing`,
   `-screen app:Ridge`, `-screen options:Dune`, `-sheet start`,
   `-fails profileMismatch`, and so on).

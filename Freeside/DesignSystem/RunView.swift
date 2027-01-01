@@ -302,15 +302,14 @@ struct RunView: View {
                 }
                 try await operation { index in
                     let clamped = min(max(index, 0), max(plan.steps.count - 1, 0))
-                    if clamped != step {
-                        if clamped > step {
-                            for skipped in (step + 1)...clamped where skipped < plan.steps.count {
-                                log.add(plan.steps[skipped].title.lowercased(), .debug)
-                            }
-                        }
-                        pace.go(from: Double(clamped) / total, to: Double(clamped + 1) / total)
-                        withAnimation(.smooth(duration: 0.55)) { step = clamped }
+                    // Progress only moves forward. A late or stale callback must
+                    // never take the marker back to an earlier step.
+                    guard clamped > step else { return }
+                    for skipped in (step + 1)...clamped where skipped < plan.steps.count {
+                        log.add(plan.steps[skipped].title.lowercased(), .debug)
                     }
+                    pace.go(from: Double(clamped) / total, to: Double(clamped + 1) / total)
+                    withAnimation(.smooth(duration: 0.55)) { step = clamped }
                 }
             } else {
                 for index in plan.steps.indices {

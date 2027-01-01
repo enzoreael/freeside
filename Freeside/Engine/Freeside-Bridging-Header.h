@@ -21,6 +21,7 @@
 void ds_set_ui_mode(int on);
 void ds_set_stage_callback(void (*cb)(int stage, const char *detail));
 int ds_get_stage(void);
+void ds_reset_stage(void);
 int ds_prepare_all(void);
 int ds_ipa_install_path(const char *path);
 const char *ds_last_installed_bundle_id(void);
@@ -31,6 +32,7 @@ int ds_respring(void);
 int ds_panic(void);
 int ds_uninstall_app(const char *bundleID);
 void ds_set_signing_profile_path(const char *path);
+void ds_set_replace_bundle_id(const char *bundleID);
 char *ds_profile_info_json(const char *path);
 const char *ds_device_udid(void);
 void ds_set_install_options(const char *displayName, const char *bundleID,

@@ -266,22 +266,58 @@ struct AppPage: View {
                      text: "Now Playing and saved passwords may not work because the two IDs differ",
                      more: mismatchFix)
                     .padding(.horizontal, 18)
+                if let profile = profileForMismatch {
+                    Pill(title: "Use profile App ID and update", icon: "update", wide: true) {
+                        matchProfileAppID(profile)
+                    }
+                    .padding(.horizontal, 18)
+                }
             }
         }
     }
 
-    /// What actually fixes the mismatch: turning the option on for a matching
-    /// profile, or importing a profile that belongs to this app.
+    /// The explicit profile that belongs to this app and can give it a matching
+    /// Bundle ID. Nil for wildcard or unrelated profiles.
+    private var profileForMismatch: SigningProfile? {
+        guard !isFreeside else { return nil }
+        if let profile = SigningProfiles.shared.match(app.bundle), !profile.fitsAnyApp {
+            return profile
+        }
+        if !app.options.profileAppID.isEmpty,
+           let profile = SigningProfiles.shared.all.first(where: { $0.appID == app.options.profileAppID }),
+           !profile.fitsAnyApp {
+            return profile
+        }
+        return nil
+    }
+
+    /// What actually fixes the mismatch: turn on Use profile App ID for the
+    /// matching profile and update, or import a profile that belongs to this app.
     private var mismatchFix: String? {
         if isFreeside { return nil }
-        if SigningProfileCatalog.profile(for: app.bundle) != nil {
-            return "Install it again and Freeside will use the profile for this app"
+        if app.options.matchesProfileAppID {
+            return "Update it so its Bundle ID matches its Signed App ID"
+        }
+        if profileForMismatch != nil {
+            return "Turn on Use profile App ID in Install options and update it so its Bundle ID matches"
         }
         let profileID = DeviceService.signingProfileAppID()
         if !profileID.isEmpty, !InstallOptions.profileMatches(bundle: app.bundle, profileID: profileID) {
             return "Your profile is for another App ID so import a profile for this app"
         }
         return "Use profile App ID in Install options fixes this"
+    }
+
+    /// Turns on Use profile App ID for this app and runs the data-preserving
+    /// replacement under the profile's App ID.
+    private func matchProfileAppID(_ profile: SigningProfile) {
+        var fixed = app
+        fixed.options.matchesProfileAppID = true
+        fixed.options.profileAppID = profile.appID
+        fixed.replacesBundle = app.installedBundle ?? app.bundle
+        library.set(fixed.options, for: app)
+        draft = fixed
+        show(.run(fixed, .update, isSure: true))
     }
 
     private var buttons: some View {
