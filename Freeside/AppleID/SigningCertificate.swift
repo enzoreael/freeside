@@ -34,9 +34,14 @@ nonisolated enum SigningCertificate {
     /// A new one, for whoever has none. Both files are the ones the engine reads.
     static func save(_ certificate: Data, _ request: CertificateRequest, in folder: URL = .documentsDirectory) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // A stale .p12 would win over the new PEM pair, so remove it first.
+        for old in ["signing.p12", "signing_p12_password"] {
+            try? FileManager.default.removeItem(at: folder.appending(path: old))
+        }
         // The key first. A certificate without its key would look as if it was ready.
-        let options: Data.WritingOptions = [.atomic]
-        try Data(request.keyPem.utf8).write(to: folder.appending(path: "signing_key.pem"), options: options)
-        try Data(CertificateRequest.pem(certificate, "CERTIFICATE").utf8).write(to: folder.appending(path: "signing_cert.pem"), options: options)
+        guard SigningIdentityImport.writeSynced(Data(request.keyPem.utf8), to: folder.appending(path: "signing_key.pem")),
+              SigningIdentityImport.writeSynced(Data(CertificateRequest.pem(certificate, "CERTIFICATE").utf8), to: folder.appending(path: "signing_cert.pem"))
+        else { throw AppleIDError.badAnswer("certificate files") }
+        Task { @MainActor in NotificationCenter.default.post(name: .signingIdentityChanged, object: nil) }
     }
 }

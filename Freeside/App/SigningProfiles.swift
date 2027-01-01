@@ -354,6 +354,27 @@ final class AppleAccount {
         await refresh(now: true)
     }
 
+    /// Creates a development certificate for this Apple ID directly on the iPhone.
+    /// Works with a free Apple ID; Apple allows a limited number of certificates at a time.
+    func makeCertificate(step: @escaping @MainActor @Sendable (Int) async -> Void = { _ in }) async throws {
+        guard !Samples.isOn else {
+            for index in 0..<3 {
+                try? await Task.sleep(for: .milliseconds(500))
+                await step(index)
+            }
+            NotificationCenter.default.post(name: .signingIdentityChanged, object: nil)
+            return
+        }
+        guard isSignedIn else { throw AppleIDError.signedOut }
+        await service.use(SignInServers.shared.sources)
+        do {
+            _ = try await service.makeCertificate { index in await step(index) }
+        } catch {
+            lastError = (error as? AppleIDError)?.logText
+            throw error
+        }
+    }
+
     func finish(_ email: String, code: String) async throws(Problem) {
         guard Samples.isOn else {
             do { try await service.finish(code: code) } catch { throw problem(error) }

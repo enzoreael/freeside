@@ -230,6 +230,12 @@ struct SigningIdentityPage: View {
     @State private var isPicking = false
     @State private var popup: Popup?
     @State private var profiles: [SigningProfile] = []
+    private enum FlowSheet: String, Identifiable {
+        case signIn, createCertificate
+        var id: String { rawValue }
+    }
+    @State private var sheet: FlowSheet?
+    @State private var createAfterSignIn = false
 
     private var container: ContainerRuntime.Kind? { ContainerRuntime.kind }
 
@@ -267,6 +273,9 @@ struct SigningIdentityPage: View {
             Group {
                 GroupCard(title: status.certReady ? "Add files" : "Pick the files") {
                     choice("key", "Certificate", "A .p12 file or .pem and .key") { pick(.certificate) }
+                    if !status.certReady {
+                        choice("apple", "Create certificate", "With your Apple ID — free accounts work") { createCertificate() }
+                    }
                     choice("verified", "Profile", "A .mobileprovision file for an app") { pick(.profile) }
                 }
 
@@ -311,6 +320,36 @@ struct SigningIdentityPage: View {
             }
         }
         .popup($popup)
+        .sheet(item: $sheet, onDismiss: afterSignIn) { kind in
+            switch kind {
+            case .signIn:
+                ProfileSheet(app: nil)
+            case .createCertificate:
+                CertificateCreationSheet {
+                    status = SigningIdentityStatus.current()
+                    profiles = SigningProfileCatalog.profiles
+                }
+            }
+        }
+    }
+
+    private func createCertificate() {
+        if AppleAccount.shared.isSignedIn {
+            sheet = .createCertificate
+        } else {
+            createAfterSignIn = true
+            sheet = .signIn
+        }
+    }
+
+    private func afterSignIn() {
+        guard createAfterSignIn else { return }
+        createAfterSignIn = false
+        guard AppleAccount.shared.isSignedIn else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            sheet = .createCertificate
+        }
     }
 
     private func pick(_ file: Wanted) {

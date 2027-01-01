@@ -22,6 +22,8 @@ struct AccountPage: View {
     @State private var gone: Gone?
     @State private var certReady = SigningIdentityStatus.current().certReady
     @State private var isImportingCertificate = false
+    @State private var isSigningInForCertificate = false
+    @State private var isCreatingCertificate = false
     @State private var exported: ExportedCertificate?
 
     /// Installed or saved, and without a profile of their own.
@@ -50,6 +52,13 @@ struct AccountPage: View {
         .undoBar(gone) { gone = nil }
         .fileImporter(isPresented: $isImportingCertificate, allowedContentTypes: [.data]) { handleCertificateImport($0) }
         .sheet(item: $exported) { CertificateExportSheet(exported: $0) }
+        .sheet(isPresented: $isSigningInForCertificate, onDismiss: finishCertificateSignIn) { ProfileSheet(app: nil) }
+        .sheet(isPresented: $isCreatingCertificate) {
+            CertificateCreationSheet {
+                certReady = true
+                gone = Gone(text: "Certificate created", isGood: true)
+            }
+        }
         .onAppear { certReady = SigningIdentityStatus.current().certReady }
         .onReceive(NotificationCenter.default.publisher(for: .signingIdentityChanged)) { _ in
             certReady = SigningIdentityStatus.current().certReady
@@ -71,11 +80,29 @@ struct AccountPage: View {
                     Row(icon: "key", title: "Export certificate", line: "Save your .p12 file and password") { Chevron() }
                 }
                 .buttonStyle(Pressable())
+            } else {
+                Button { createCertificate() } label: {
+                    Row(icon: "apple", title: "Create certificate", line: "With your Apple ID — free accounts work") { Chevron() }
+                }
+                .buttonStyle(Pressable())
             }
             Button { isImportingCertificate = true } label: {
                 Row(icon: "key", title: "Import certificate", line: "Pick a .p12 and type its password") { Chevron() }
             }
             .buttonStyle(Pressable())
+        }
+    }
+
+    private func createCertificate() {
+        if account.isSignedIn { isCreatingCertificate = true }
+        else { isSigningInForCertificate = true }
+    }
+
+    private func finishCertificateSignIn() {
+        guard account.isSignedIn else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            isCreatingCertificate = true
         }
     }
 

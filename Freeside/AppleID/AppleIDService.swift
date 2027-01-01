@@ -179,12 +179,16 @@ actor AppleIDService {
         }
     }
 
-    /// For whoever has no certificate yet. Nothing in the app calls it so far, and it never revokes another one.
-    func makeCertificate(machine: String = "Freeside", in folder: URL = .documentsDirectory) async throws -> Data {
+    /// For whoever has no certificate yet. It never revokes another one.
+    func makeCertificate(machine: String = "Freeside", in folder: URL = .documentsDirectory,
+                         step: @escaping @Sendable (Int) async -> Void = { _ in }) async throws -> Data {
         try await signedIn { portal, team in
+            await step(0)
             let request = try CertificateRequest()
+            await step(1)
             let new = try await portal.add(request, machine: machine, to: team)
             guard let content = new.content else { throw AppleIDError.badAnswer("apple certificates") }
+            await step(2)
             try SigningCertificate.save(content, request, in: folder)
             return content
         }
