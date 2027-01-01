@@ -63,6 +63,7 @@ final class AppLibrary {
         archivedIPAs = Self.load([String: AppItem].self, key: Self.archivedKey, defaults: defaults) ?? [:]
         waiting = Self.load(Waiting.self, key: Self.waitingKey, defaults: defaults)
         pruneMissing()
+        normalizeIconReferences()
         applyPendingUpdates()
     }
 
@@ -490,6 +491,101 @@ final class AppLibrary {
 
     private var sideloadedIDs: Set<String> {
         Set(defaults.stringArray(forKey: Self.sideloadedKey) ?? [])
+    }
+
+    /// Old builds saved the absolute path of extracted IPA icons. That path
+    /// contains the app container UUID, which changes when Freeside is updated;
+    /// after a restart the old container is gone and the icons disappear. Move
+    /// the file into this container's icon folder and keep only its name.
+    private static func normalizedIconReference(_ art: String?) -> String? {
+        guard let art, !art.isEmpty else { return art }
+        if art.hasPrefix(InstallOptions.extractedIconPrefix) { return art }
+        guard art.hasPrefix("/") else { return art }
+        let url = URL(fileURLWithPath: art)
+        guard url.deletingLastPathComponent().lastPathComponent == "Icons",
+              url.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent == "Freeside" else { return art }
+        let name = url.lastPathComponent
+        guard !name.isEmpty, !name.contains("/") else { return art }
+        let fm = FileManager.default
+        let dest = InstallOptions.iconDirectory.appendingPathComponent(name)
+        if !fm.fileExists(atPath: dest.path), fm.fileExists(atPath: art) {
+            try? fm.createDirectory(at: InstallOptions.iconDirectory, withIntermediateDirectories: true)
+            try? fm.copyItem(at: URL(fileURLWithPath: art), to: dest)
+        }
+        return fm.fileExists(atPath: dest.path) ? InstallOptions.extractedIconPrefix + name : art
+    }
+
+    private func normalizeIconReferences() {
+        var savedChanged = false
+        for index in saved.indices {
+            let old = saved[index].art
+            let new = Self.normalizedIconReference(old)
+            if new != old { saved[index].art = new; savedChanged = true }
+        }
+        var pendingChanged = false
+        for key in Array(pendingUpdates.keys) {
+            guard var app = pendingUpdates[key] else { continue }
+            let old = app.art
+            app.art = Self.normalizedIconReference(old)
+            if app.art != old { pendingUpdates[key] = app; pendingChanged = true }
+        }
+        var archivedChanged = false
+        for key in Array(archivedIPAs.keys) {
+            guard var app = archivedIPAs[key] else { continue }
+            let old = app.art
+            app.art = Self.normalizedIconReference(old)
+            if app.art != old { archivedIPAs[key] = app; archivedChanged = true }
+        }
+        if savedChanged { persist() }
+        if pendingChanged { persistUpdates() }
+        if archivedChanged { persistArchived() }
+    }
+
+    /// Last resort for an icon whose file was already gone: read it out of the
+    /// IPA that is still in Documents. Runs on launch after the library loads.
+    func repairMissingIcons() async {
+        func isMissing(_ app: AppItem) -> Bool {
+            if app.options.iconPath != nil { return false }
+            guard let art = app.art, !art.isEmpty else { return true }
+            if art.hasPrefix(InstallOptions.extractedIconPrefix) {
+                let name = String(art.dropFirst(InstallOptions.extractedIconPrefix.count))
+                return InstallOptions.extractedIconURL(named: name) == nil
+            }
+            // Network icons and assets are not local files to repair.
+            return art.hasPrefix("/") && !FileManager.default.fileExists(atPath: art)
+        }
+        func icon(for app: AppItem) async -> String? {
+            guard let raw = app.localPath else { return nil }
+            let path = Self.currentPath(for: raw) ?? raw
+            guard FileManager.default.fileExists(atPath: path) else { return nil }
+            guard let icon = await DeviceService.shared.ipaInfo(path: path)?.icon, !icon.isEmpty else { return nil }
+            return icon
+        }
+
+        var savedChanged = false
+        for app in saved.filter(isMissing) {
+            guard let icon = await icon(for: app) else { continue }
+            guard let index = saved.firstIndex(where: { $0.id == app.id || ($0.localPath != nil && $0.localPath == app.localPath) }) else { continue }
+            saved[index].art = icon
+            savedChanged = true
+        }
+        var pendingChanged = false
+        for key in Array(pendingUpdates.keys) {
+            guard let app = pendingUpdates[key], isMissing(app), let icon = await icon(for: app) else { continue }
+            guard pendingUpdates[key] != nil else { continue }
+            pendingUpdates[key]?.art = icon
+            pendingChanged = true
+        }
+        var archivedChanged = false
+        for key in Array(archivedIPAs.keys) {
+            guard let app = archivedIPAs[key], isMissing(app), let icon = await icon(for: app) else { continue }
+            guard archivedIPAs[key] != nil else { continue }
+            archivedIPAs[key]?.art = icon
+            archivedChanged = true
+        }
+        if savedChanged { persist() }
+        if pendingChanged { persistUpdates() }
+        if archivedChanged { persistArchived() }
     }
 
     private func applyPendingUpdates() {

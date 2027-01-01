@@ -49,7 +49,7 @@ enum DeviceServiceError: LocalizedError {
             return "An app with this Bundle ID is already installed and was signed with a different signing identity. Freeside couldn't keep its data while replacing it. Free up some space and try again, or change the Bundle ID in Install options."
         }
         if raw.contains("0xe8008015") || raw.contains("A valid provisioning profile for this executable was not found") {
-            return "The signing profile doesn't allow this app's entitlements. Import a provisioning profile that includes App Groups and keychain groups (and matches the signing certificate), then try again. Full details are in Logs. \(raw)"
+            return "The signing profile doesn't match the current certificate or doesn't allow this app's App ID. Create or import a profile made with the current certificate; once one works, Freeside reuses it for other apps too. Full details are in Logs. \(raw)"
         }
         if raw.contains("Failed to verify code signature") {
             return "iOS rejected the signed app's code signature. Details: \(raw)"

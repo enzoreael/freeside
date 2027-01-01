@@ -48,6 +48,10 @@ struct Artwork: View {
 
     static func address(_ art: String?) -> URL? {
         guard let art, !art.isEmpty else { return nil }
+        if art.hasPrefix(InstallOptions.extractedIconPrefix) {
+            guard let url = InstallOptions.extractedIconURL(named: String(art.dropFirst(InstallOptions.extractedIconPrefix.count))) else { return nil }
+            return url
+        }
         return art.hasPrefix("/") ? URL(filePath: art) : URL(string: art)
     }
 }

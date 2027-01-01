@@ -151,6 +151,7 @@ struct RootView: View {
             // Apple's developer portal needs the UDID to put this iPhone in a profile.
             DeviceIdentity.known = { DeviceService.deviceUDID }
             await library.reload()
+            await library.repairMissingIcons()
             #if DEBUG
             if case .shared(let app) = DirectScreen.sheet {
                 sheet = .shared(library.add(app))

@@ -53,11 +53,23 @@ final class SigningProfiles {
         // The profile that came with Freeside or was picked is the default
         // fallback when an app has no profile of its own. Apple ID profiles
         // created for other apps must never replace that default.
-        picked = places.first { FileManager.default.fileExists(atPath: $0.path) }.flatMap { try? Data(contentsOf: $0) }.flatMap { try? ProfileFile($0) }
-            .flatMap { file in
-                guard (file.expires ?? .distantFuture) > .now else { return nil }
-                return file
-            }
+        //
+        // It has to be made for the certificate Freeside signs with now.
+        // Freeside's own embedded profile can belong to the certificate it was
+        // installed with, which is different after the user creates a new one.
+        // Signing with that pair makes iOS reject every install with
+        // 0xe8008015 ("A valid provisioning profile for this executable was
+        // not found"), even when the App ID matches.
+        var found: ProfileFile?
+        for place in places {
+            guard let data = try? Data(contentsOf: place), var file = try? ProfileFile(data) else { continue }
+            guard (file.expires ?? .distantFuture) > .now else { continue }
+            guard let certificate, file.certificates.contains(certificate) else { continue }
+            file.path = place.path
+            found = file
+            break
+        }
+        picked = found
     }
 
     /// The team behind the ID of an app. Empty while nobody knows it.

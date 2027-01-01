@@ -103,6 +103,23 @@ struct InstallOptions: Hashable, Codable {
         return base.appendingPathComponent("Freeside/CustomIcons", isDirectory: true)
     }
 
+    /// Icons extracted from IPA files. Stored in the current app container and
+    /// referred to by name, never by an absolute path that changes on update.
+    nonisolated static let extractedIconPrefix = "freeside-icon:"
+
+    nonisolated static var iconDirectory: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        return base.appendingPathComponent("Freeside/Icons", isDirectory: true)
+    }
+
+    /// The file for an extracted icon, if it is still in this container.
+    nonisolated static func extractedIconURL(named name: String) -> URL? {
+        guard !name.isEmpty, !name.contains("/"), !name.contains("..") else { return nil }
+        let url = iconDirectory.appendingPathComponent(name)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
     /// Turns chosen image data into a square 1024 PNG and returns its file name.
     static func saveIcon(from data: Data) -> String? {
         guard let image = UIImage(data: data) else { return nil }
