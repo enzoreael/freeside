@@ -1,0 +1,435 @@
+import SwiftUI
+
+/// Everything about one app: what it is, what is inside, and what can be done with it.
+struct AppPage: View {
+    @State private var draft: AppItem
+    @State private var popup: Popup?
+    @State private var gone: Gone?
+    @Environment(Device.self) private var device
+    @Environment(AppLibrary.self) private var library
+    @Environment(SourceLibrary.self) private var sources
+    @Environment(LogStore.self) private var log
+    @Environment(\.show) private var show
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    /// Opened from a source. That is where people decide, so only there the page has screenshots and the whole description.
+    /// Installed apps stay short.
+    private let isBrowsing: Bool
+
+    init(app: AppItem, isBrowsing: Bool = false) {
+        _draft = State(initialValue: app)
+        self.isBrowsing = isBrowsing
+    }
+
+    /// Apps from a source are not in the library yet, so the page keeps its own copy.
+    private var app: AppItem { library.find(draft) ?? draft }
+    private var isSaved: Bool { library.find(draft) != nil }
+    private var isFreeside: Bool { app.isFreeside }
+
+    /// The build waiting to be installed, which came from a source and knows
+    /// the release notes and details of the new version.
+    private var pendingUpdate: AppItem? { library.updateItem(for: app) }
+
+    /// An installed app already uses this Bundle ID. Installing either updates
+    /// that Freeside-signed app or warns about a signing-identity conflict.
+    private var matchingInstall: AppItem? {
+        guard !app.isInstalled else { return nil }
+        let id = app.shownBundle
+        guard !id.isEmpty else { return nil }
+        let original = app.bundle
+        return library.installed.first {
+            $0.isInstalled && ($0.bundle == id || $0.bundle == original)
+                && $0.bundle != Bundle.main.bundleIdentifier
+        }
+    }
+
+    private var options: Binding<InstallOptions> {
+        Binding { app.options } set: { new in
+            draft.options = new
+            library.set(new, for: draft)
+        }
+    }
+
+    var body: some View {
+        CoverPage(art: app.shownArt, title: app.shownName) { content }
+    }
+
+    private var content: some View {
+        VStack(spacing: 22) {
+            CoverHeader(art: app.shownArt, title: app.shownName) {
+                if isSaved || developer == nil {
+                    AppNotes(app: app, isOnCover: true)
+                } else {
+                    Text(developer ?? "").style(.line, Palette.ink.opacity(0.82)).lineLimit(1)
+                }
+            }
+
+            buttons
+            if let match = matchingInstall {
+                Note(icon: match.freesideInstalled ? "update" : "info",
+                     color: Palette.steel,
+                     text: app.installEffect(against: match))
+            }
+            QuickFacts(facts: facts)
+
+            if isBrowsing, !shots.isEmpty { Shots(addresses: shots, app: app.shownName) }
+            if isBrowsing || !app.isInstalled { words }
+            news
+            if app.isInstalled, app.update == nil,
+               let saved = library.rememberedOptions(matching: app), saved.isChanged {
+                Note(icon: "check", color: Palette.steel, text: "Your install options are saved", more: saved.settingSummary)
+                    .padding(.horizontal, 18)
+            }
+
+            GroupCard(title: "Info") {
+                if app.isInstalled { fact("apps", "Type", kind) }
+                if let developer { fact("developer", "Developer", developer) }
+                if !app.build.isEmpty, app.build != app.version { fact("version", "Build", app.build) }
+                if let released { fact("clock", "Released", released) }
+                if !app.isInstalled, let added = app.added { fact("calendar", "Added", added) }
+                if !app.isInstalled { fact("id", "Bundle ID", app.shownBundle, color: Palette.lightSteel, copies: true) }
+            }
+
+            if app.isInstalled { identity }
+            if app.isInstalled, !isFreeside { filesCard }
+
+            if !app.contents.isEmpty {
+                GroupCard(title: "Inside") {
+                    ForEach(app.contents, id: \.self) { fact($0.icon, $0.name, $0.kind) }
+                }
+            }
+
+            removal
+        }
+        .undoBar(gone) { gone = nil }
+    }
+
+    // MARK: Files
+
+    /// See the files an installed app saved, preview images and text, and clear its cache or all of its data.
+    private var filesCard: some View {
+        VStack(spacing: 10) {
+            GroupCard(title: "Files") {
+                NavigationLink { AppFilesPage(app: app) } label: {
+                    Row(icon: "folder", title: "View files", line: "App data and app bundle") { Chevron() }
+                }
+                .buttonStyle(Pressable())
+                Button { askClear(.cache) } label: {
+                    Row(icon: "trash", title: "Clear cache", line: "Images and temporary files") { EmptyView() }
+                }
+                .buttonStyle(Pressable())
+                Button { askClear(.data) } label: {
+                    Row(icon: "trash", iconColor: Palette.fail, title: "Clear all data", titleColor: Palette.fail,
+                        line: "Saved files, settings and login") { EmptyView() }
+                }
+                .buttonStyle(Pressable())
+            }
+            if !device.hasDeviceAccess {
+                Note(icon: "access", color: Palette.steel, text: "Device Access starts first")
+                    .padding(.horizontal, 18)
+            }
+        }
+    }
+
+    private func askClear(_ mode: AppFiles.ClearMode) {
+        guard device.hasDeviceAccess else {
+            show(SigningIdentityStatus.current().ready ? .verify : .signing)
+            return
+        }
+        let isCache = mode == .cache
+        popup = Popup(
+            icon: "trash",
+            color: isCache ? Palette.warn : Palette.fail,
+            picture: (app.shownArt, app.shownName),
+            title: isCache ? "Clear cache of \(app.shownName)?" : "Clear all data of \(app.shownName)?",
+            text: isCache ? "The app is closed first. Cached images and temporary files are downloaded again when needed. Logins and saved data stay"
+                          : "The app is closed first. Everything the app saved is removed: files, images, settings, cache and login. The app stays installed",
+            detail: app.shownBundle,
+            choices: [.init(title: isCache ? "Clear cache" : "Clear all data", icon: "trash", look: .danger) { clear(mode) }]
+        )
+    }
+
+    private func clear(_ mode: AppFiles.ClearMode) {
+        let bundle = app.bundle
+        let name = app.shownName
+        let isCache = mode == .cache
+        let appPath = app.bundlePath ?? (app.localPath?.hasSuffix(".app") == true ? app.localPath : nil)
+        let teamID = app.teamID
+        let signedAppID = app.signedAppID
+        Task {
+            // Stop the app and its extensions first so they cannot rewrite data
+            // while it is being cleared.
+            if let appPath {
+                _ = appPath.withCString { ds_terminate_app_processes($0) }
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            let resolved = await AppFiles.resolve(bundleID: bundle)
+            guard let container = resolved else {
+                log.add("Couldn't find the data folder of \(name)", .error)
+                popup = .problem("Couldn't clear \(isCache ? "cache" : "data")", "The app's data folder was not found")
+                return
+            }
+            let result = await AppFiles.clear(mode, in: container, bundleID: bundle, appPath: appPath,
+                                              teamID: teamID, signedAppID: signedAppID)
+            if result.ok {
+                log.add("Cleared \(isCache ? "cache" : "data") of \(name)")
+                gone = Gone(text: "\(AppFiles.sizeText(result.freed)) cleared", isGood: true)
+            } else {
+                let message = result.firstError ?? (result.containerFound ? "Some files could not be removed" : "The app data folder is not there")
+                log.add("Couldn't clear \(isCache ? "cache" : "data") of \(name): \(message)", .error)
+                popup = .problem("Couldn't clear \(isCache ? "cache" : "data")", message)
+            }
+        }
+    }
+
+    // MARK: What it is
+
+    /// Before installing it matters where it runs. After that, since when it is here.
+    /// When a profile expires is never shown. The user does not want that in Freeside.
+    private var facts: [QuickFacts.Fact] {
+        var facts: [QuickFacts.Fact] = []
+        if !app.version.isEmpty { facts.append(.init(label: "Version", value: app.version)) }
+        if let size = app.size ?? pendingUpdate?.size ?? known?.size { facts.append(.init(label: "Size", value: size)) }
+        if app.isInstalled, let added = app.added {
+            facts.append(.init(label: "Added", value: added))
+        } else if let minimum = app.minimum ?? pendingUpdate?.minimum ?? known?.minimum {
+            facts.append(.init(label: "Needs", value: "iOS \(minimum)"))
+        }
+        return facts
+    }
+
+    /// What a source on this phone says about the same app. Fills in what an IPA alone cannot tell.
+    private var known: SourceApp? {
+        sources.about(app.bundle) ?? pendingUpdate.flatMap { sources.about($0.bundle) }
+    }
+    private var shots: [String] { app.shots.isEmpty ? known?.shots ?? [] : app.shots }
+    private var developer: String? { (app.developer ?? pendingUpdate?.developer ?? known?.developer).flatMap { $0.isEmpty ? nil : $0 } }
+
+    private var released: String? {
+        guard let text = app.released ?? pendingUpdate?.released ?? known?.date,
+              let date = try? Date(String(text.prefix(10)), strategy: .iso8601.year().month().day()) else { return nil }
+        return date.formatted(date: .abbreviated, time: .omitted)
+    }
+
+    /// Straight on the page like the log, because it is for reading.
+    @ViewBuilder private var words: some View {
+        let tagline = (app.tagline ?? pendingUpdate?.tagline ?? known?.tagline ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let about = (app.about ?? pendingUpdate?.about ?? known?.about ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !tagline.isEmpty || !about.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("About").style(.label, Palette.quiet).accessibilityAddTraits(.isHeader)
+                if !tagline.isEmpty {
+                    Text(tagline).style(.row).fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
+                }
+                if !about.isEmpty, about != tagline { LongText(text: about) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 18)
+        }
+    }
+
+    @ViewBuilder private var news: some View {
+        let isUpdate = app.isInstalled && app.update != nil
+        let text = (app.news ?? pendingUpdate?.news ?? known?.news ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if isUpdate || (!app.isInstalled && !text.isEmpty) {
+            GroupCard(title: "What's new") {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let update = app.update, isUpdate {
+                        HStack {
+                            Text("Version \(update)").style(.row).fontWeight(.medium)
+                            Spacer()
+                            Text("You have \(app.version)").style(.line, Palette.quiet)
+                        }
+                    }
+                    if !text.isEmpty { LongText(text: text) }
+                    if isUpdate, let saved = library.rememberedOptions(matching: app) {
+                        Note(icon: "check", color: Palette.steel, text: "Your install options stay the same", more: saved.settingSummary)
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 9)
+            }
+        }
+    }
+
+    private var identity: some View {
+        VStack(spacing: 10) {
+            GroupCard(title: "Identity") {
+                fact("id", "Bundle ID", app.shownBundle, color: Palette.lightSteel, copies: true)
+                if app.signedAppIDMismatch { fact("key", "Signed as", app.signedAppIDShort, color: Palette.warn, copies: true) }
+                if !effectiveTeam.isEmpty { fact("developer", "Team ID", effectiveTeam, copies: true) }
+                if !profile.isEmpty { fact("verified", "Profile", profile, copies: true) }
+            }
+            if app.signedAppIDMismatch {
+                Note(icon: "warning", color: Palette.warn,
+                     text: "Now Playing and saved passwords may not work because the two IDs differ",
+                     more: mismatchFix)
+                    .padding(.horizontal, 18)
+            }
+        }
+    }
+
+    /// What actually fixes the mismatch: turning the option on for a matching
+    /// profile, or importing a profile that belongs to this app.
+    private var mismatchFix: String? {
+        if isFreeside { return nil }
+        if SigningProfileCatalog.profile(for: app.bundle) != nil {
+            return "Install it again and Freeside will use the profile for this app"
+        }
+        let profileID = DeviceService.signingProfileAppID()
+        if !profileID.isEmpty, !InstallOptions.profileMatches(bundle: app.bundle, profileID: profileID) {
+            return "Your profile is for another App ID so import a profile for this app"
+        }
+        return "Use profile App ID in Install options fixes this"
+    }
+
+    private var buttons: some View {
+        // Never grayed out without device access. The sheet that opens starts it and goes on by itself.
+        VStack(spacing: 10) {
+            if !app.isInstalled {
+                let match = matchingInstall
+                let incoming = app.shownVersion.isEmpty ? app.version : app.shownVersion
+                let isNewer = match.map { AppLibrary.isNewer(incoming, than: $0.version) } ?? false
+                let label = match == nil ? "Install" : isNewer ? "Update" : "Install again"
+                Pill(title: label, icon: isNewer ? "update" : "install", wide: true, loud: true) {
+                    show(.run(app, isNewer ? .update : .install))
+                }
+            } else if app.update != nil {
+                HStack(spacing: 10) {
+                    Pill(title: "Open", icon: "open", wide: true, action: open)
+                    Pill(title: "Update", icon: "update", wide: true, loud: true) { show(.run(app, .update)) }
+                }
+            } else if app.needsAccess, !device.isRunning {
+                Pill(title: "Start Device Access", icon: "access", wide: true, loud: true) {
+                    show(SigningIdentityStatus.current().ready ? .verify : .signing)
+                }
+                Pill(title: "Open anyway", wide: true, action: open)
+            } else {
+                Pill(title: "Open", icon: "open", wide: true, loud: true, action: open)
+            }
+            if app.hasOpenChanges {
+                Note(icon: "info", color: Palette.steel, text: app.update == nil ? "Install it again from Install options and your changes show up" : "Update it and your changes show up")
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 2)
+            }
+            // An installed app has them at the bottom, next to Uninstall.
+            if app.canBeChanged, !app.isInstalled {
+                HStack(spacing: 10) {
+                    optionsLink
+                    if !isSaved {
+                        Pill(title: "Save", icon: "library", wide: true) {
+                            let added = library.add(app)
+                            show(.shared(added))
+                        }
+                        .accessibilityLabel("Add to library")
+                    }
+                }
+            }
+        }
+    }
+
+    private var optionsLink: some View {
+        NavigationLink { OptionsPage(app: app, options: options) } label: {
+            HStack(spacing: 8) {
+                Icon("options", size: 20)
+                Text(isSaved ? "Install options" : "Options").font(.body.weight(.semibold))
+                if app.options.isChanged, !app.isInstalled { Text(app.options.summary).style(.line, Palette.quiet) }
+            }
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+    }
+
+    /// What can be done with an app that is on the phone: change it or take it off. Side by side at the end of the page.
+    private var manage: some View {
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            if app.canBeChanged { optionsLink }
+            Pill(title: "Uninstall", icon: "trash", wide: true, color: Palette.fail) { remove(app) }
+        }
+    }
+
+    private func remove(_ gone: AppItem) {
+        if gone.isInstalled, !device.hasDeviceAccess { return show(.uninstall(gone)) }
+        popup = .remove(gone) {
+            if gone.isInstalled {
+                uninstall(gone)
+            } else {
+                dismiss()
+                library.delete(gone)
+            }
+        }
+    }
+
+    @ViewBuilder private var removal: some View {
+        if isFreeside {
+            GitHubLink()
+        } else if isSaved {
+            Group {
+                if app.isInstalled { manage } else {
+                    QuietButton(title: "Delete from library", icon: "trash", color: Palette.fail) { remove(app) }
+                }
+            }
+            .popup($popup)
+            // It went while device access was starting, so there is nothing left to see here.
+            .onChange(of: app.isInstalled) { old, new in if old, !new { dismiss() } }
+        }
+    }
+
+    /// Uninstalls from the page. A failure keeps the page and the app, and says why.
+    private func uninstall(_ gone: AppItem) {
+        Task {
+            let ok = await library.uninstall(gone)
+            if ok {
+                log.add("Uninstalled \(gone.shownName)")
+                dismiss()
+            } else {
+                log.add("Couldn't uninstall \(gone.shownName)", .error)
+                popup = .problem(
+                    "Couldn't uninstall \(gone.shownName)",
+                    device.hasDeviceAccess ? Problem.accessFailed.text : Problem.accessStopped.text
+                )
+            }
+        }
+    }
+
+    private var effectiveTeam: String {
+        if !app.teamID.isEmpty { return app.teamID }
+        guard let dot = app.signedAppID.firstIndex(of: ".") else { return app.signedAppID }
+        return String(app.signedAppID[..<dot])
+    }
+
+    private var kind: String {
+        app.freesideInstalled ? "Freesided" : app.sideloaded ? "Sideloaded" : "App Store or system"
+    }
+
+    /// The part of the profile's name that says something.
+    private var profile: String {
+        app.profileName.isEmpty ? app.profileUUID : app.profileName.replacing("iOS Team Provisioning Profile: ", with: "")
+    }
+
+    /// Opens the installed app through the engine.
+    private func open() {
+        guard !app.bundle.isEmpty else { return }
+        log.add("$ open \(app.shownName)", .command)
+        DeviceService.shared.openApp(bundleID: app.bundle)
+    }
+
+    /// IDs are long and worth having, so holding the row copies them.
+    @ViewBuilder
+    private func fact(_ icon: String, _ label: String, _ value: String, color: Color = Palette.quiet, copies: Bool = false) -> some View {
+        let row = Row(icon: icon, title: label) { Text(value).style(.line, color).lineLimit(1).truncationMode(.middle) }
+            .accessibilityElement(children: .combine)
+        if copies {
+            row.contextMenu { Button("Copy \(label)") { UIPasteboard.general.string = value } }
+        } else {
+            row
+        }
+    }
+}

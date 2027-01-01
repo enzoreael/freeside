@@ -1,0 +1,173 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		A10000000000000000000001 /* Freeside.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Freeside.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000002 /* Freeside */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Freeside; sourceTree = "<group>"; };
+		A10000000000000000000003 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000004 = {isa = PBXGroup; children = (A10000000000000000000002, A10000000000000000000005); sourceTree = "<group>"; };
+		A10000000000000000000005 /* Products */ = {isa = PBXGroup; children = (A10000000000000000000001); name = Products; sourceTree = "<group>"; };
+		A10000000000000000000006 /* Freeside */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1000000000000000000000B;
+			buildPhases = (A10000000000000000000007, A10000000000000000000003, A10000000000000000000008);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (A10000000000000000000002);
+			name = Freeside;
+			productName = Freeside;
+			productReference = A10000000000000000000001;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000007 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000008 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000009 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2660; };
+			buildConfigurationList = A1000000000000000000000A;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = A10000000000000000000004;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A10000000000000000000005;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (A10000000000000000000006);
+		};
+		A1000000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000000C, A1000000000000000000000D); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A1000000000000000000000B = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000000E, A1000000000000000000000F); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A1000000000000000000000C /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+			ALWAYS_SEARCH_USER_PATHS = NO;
+			CLANG_ENABLE_MODULES = YES;
+			CLANG_ENABLE_OBJC_ARC = YES;
+			CLANG_ENABLE_OBJC_WEAK = YES;
+			DEBUG_INFORMATION_FORMAT = dwarf;
+			ENABLE_STRICT_OBJC_MSGSEND = YES;
+			GCC_C_LANGUAGE_STANDARD = gnu17;
+			GCC_NO_COMMON_BLOCKS = YES;
+			ENABLE_TESTABILITY = YES;
+			ENABLE_USER_SCRIPT_SANDBOXING = YES;
+			IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+			ONLY_ACTIVE_ARCH = YES;
+			SDKROOT = iphoneos;
+			SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+			SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+		}; name = Debug; };
+		A1000000000000000000000D /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+			ALWAYS_SEARCH_USER_PATHS = NO;
+			CLANG_ENABLE_MODULES = YES;
+			CLANG_ENABLE_OBJC_ARC = YES;
+			CLANG_ENABLE_OBJC_WEAK = YES;
+			DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+			ENABLE_STRICT_OBJC_MSGSEND = YES;
+			GCC_C_LANGUAGE_STANDARD = gnu17;
+			GCC_NO_COMMON_BLOCKS = YES;
+			ENABLE_USER_SCRIPT_SANDBOXING = YES;
+			IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+			SDKROOT = iphoneos;
+			SWIFT_COMPILATION_MODE = wholemodule;
+			VALIDATE_PRODUCT = YES;
+		}; name = Release; };
+		A1000000000000000000000E /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+			ARCHS = arm64e;
+			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+			ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+			CODE_SIGN_STYLE = Automatic;
+			CURRENT_PROJECT_VERSION = 1;
+			ENABLE_PREVIEWS = YES;
+			GENERATE_INFOPLIST_FILE = YES;
+			HEADER_SEARCH_PATHS = (
+				"$(inherited)",
+				"$(SRCROOT)/Freeside/Engine/kexploit",
+				"$(SRCROOT)/Freeside/Engine/headers",
+			);
+			INFOPLIST_KEY_CFBundleDisplayName = Freeside;
+			INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+			INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+			INFOPLIST_KEY_UIFileSharingEnabled = YES;
+			INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+			INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+			INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+			LD_RUNPATH_SEARCH_PATHS = (
+				"$(inherited)",
+				"@executable_path/Frameworks",
+			);
+			LIBRARY_SEARCH_PATHS = (
+				"$(inherited)",
+				"$(SRCROOT)/ThirdParty/ios-arm64e/lib",
+			);
+			MARKETING_VERSION = 1.0.0;
+			OTHER_LDFLAGS = (
+				"$(inherited)",
+				"-framework",
+				"IOKit",
+				"-lcompression",
+				"-lzsignwrap",
+				"-lcrypto",
+				"-lssl",
+				"-lz",
+				"-larchive",
+				"-lc++",
+			);
+			PRODUCT_BUNDLE_IDENTIFIER = com.freeside.app;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+			SWIFT_OBJC_BRIDGING_HEADER = "Freeside/Engine/Freeside-Bridging-Header.h";
+			SWIFT_VERSION = 5.0;
+			TARGETED_DEVICE_FAMILY = 1;
+		}; name = Debug; };
+		A1000000000000000000000F /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+			ARCHS = arm64e;
+			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+			ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+			CODE_SIGN_STYLE = Automatic;
+			CURRENT_PROJECT_VERSION = 1;
+			ENABLE_PREVIEWS = YES;
+			GENERATE_INFOPLIST_FILE = YES;
+			HEADER_SEARCH_PATHS = (
+				"$(inherited)",
+				"$(SRCROOT)/Freeside/Engine/kexploit",
+				"$(SRCROOT)/Freeside/Engine/headers",
+			);
+			INFOPLIST_KEY_CFBundleDisplayName = Freeside;
+			INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+			INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+			INFOPLIST_KEY_UIFileSharingEnabled = YES;
+			INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+			INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+			INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+			LD_RUNPATH_SEARCH_PATHS = (
+				"$(inherited)",
+				"@executable_path/Frameworks",
+			);
+			LIBRARY_SEARCH_PATHS = (
+				"$(inherited)",
+				"$(SRCROOT)/ThirdParty/ios-arm64e/lib",
+			);
+			MARKETING_VERSION = 1.0.0;
+			OTHER_LDFLAGS = (
+				"$(inherited)",
+				"-framework",
+				"IOKit",
+				"-lcompression",
+				"-lzsignwrap",
+				"-lcrypto",
+				"-lssl",
+				"-lz",
+				"-larchive",
+				"-lc++",
+			);
+			PRODUCT_BUNDLE_IDENTIFIER = com.freeside.app;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+			SWIFT_OBJC_BRIDGING_HEADER = "Freeside/Engine/Freeside-Bridging-Header.h";
+			SWIFT_VERSION = 5.0;
+			TARGETED_DEVICE_FAMILY = 1;
+		}; name = Release; };
+	};
+	rootObject = A10000000000000000000009;
+}

@@ -1,0 +1,548 @@
+import Foundation
+import Observation
+
+/// Apps on this iPhone, read from the system application list, the library of
+/// IPA files kept for later, and newer builds waiting to be installed.
+@Observable
+final class AppLibrary {
+    private(set) var apps: [AppItem]
+    private(set) var saved: [AppItem] = []
+    /// Newer builds for installed apps, keyed by bundle ID.
+    private(set) var pendingUpdates: [String: AppItem] = [:]
+    /// Last used install options per original IPA Bundle ID. Kept after an
+    /// install so updates and shared copies reuse the same settings.
+    private(set) var optionMemory: [String: InstallOptions] = [:]
+    /// The IPA of every app Freeside installed, keyed by the installed Bundle
+    /// ID. It stays out of the library while the app is installed and comes
+    /// back under Not installed when the app is uninstalled.
+    private(set) var archivedIPAs: [String: AppItem] = [:]
+    /// The list the Apps page shows. It follows the app: into the library, then to the installed ones.
+    var shelf: AppsView.Shelf = .installed
+    /// An install or update that a restart got in the way of. Saved to disk
+    /// before the phone restarts, and offered on Home afterwards.
+    var waiting: Waiting? {
+        didSet { persistWaiting() }
+    }
+
+    struct Waiting: Codable, Equatable {
+        let app: String
+        let job: Job
+    }
+
+    /// The app waiting after a restart, installed or saved in the library.
+    /// A saved copy wins for a fresh install because it may carry newer options
+    /// or the newer IPA; an update targets the installed app.
+    var waitingApp: AppItem? {
+        guard let waiting else { return nil }
+        if waiting.job == .install, let copy = saved.first(where: { $0.id == waiting.app }) {
+            return copy
+        }
+        return installed.first { $0.id == waiting.app } ?? saved.first { $0.id == waiting.app }
+    }
+
+    /// What was just deleted or uninstalled, and how to take it back. The IPA
+    /// file itself is kept in Documents, so Undo always has it.
+    var gone: Gone?
+    private(set) var isLoading = false
+
+    @ObservationIgnored private let service = DeviceService.shared
+    @ObservationIgnored private let defaults = UserDefaults.standard
+    private static let savedKey = "freeside.library.v1"
+    private static let sideloadedKey = "freeside.sideloaded.v1"
+    private static let updatesKey = "freeside.updates.v1"
+    private static let optionMemoryKey = "freeside.optionsMemory.v1"
+    private static let archivedKey = "freeside.archivedIPAs.v1"
+    private static let waitingKey = "freeside.waiting.v1"
+
+    init(apps: [AppItem] = []) {
+        self.apps = apps
+        saved = Self.load([AppItem].self, key: Self.savedKey, defaults: defaults) ?? []
+        pendingUpdates = Self.load([String: AppItem].self, key: Self.updatesKey, defaults: defaults) ?? [:]
+        optionMemory = Self.load([String: InstallOptions].self, key: Self.optionMemoryKey, defaults: defaults) ?? [:]
+        archivedIPAs = Self.load([String: AppItem].self, key: Self.archivedKey, defaults: defaults) ?? [:]
+        waiting = Self.load(Waiting.self, key: Self.waitingKey, defaults: defaults)
+        pruneMissing()
+        applyPendingUpdates()
+    }
+
+    var installed: [AppItem] { apps.filter(\.isInstalled) }
+    var updates: [AppItem] { installed.filter { $0.update != nil } }
+    /// Installed and saved apps that have an IPA Freeside can change.
+    var changeable: [AppItem] { (installed + saved).filter(\.canBeChanged) }
+
+    /// The icon of the app a profile or an App ID belongs to.
+    func art(of name: String) -> String? { (apps + saved).first { $0.name == name }?.shownArt }
+
+    /// The apps that use a profile. More than one when its App ID was chosen for another app too.
+    func apps(using profile: SigningProfile) -> [AppItem] {
+        profile.fitsAnyApp ? [] : apps.filter { $0.options.matchesProfileAppID && SigningProfiles.shared.match($0)?.id == profile.id }
+    }
+
+    /// The app that is on the phone with an ID. Another one with the same ID takes its place.
+    func installed(with id: String, except app: AppItem) -> AppItem? {
+        installed.first { $0.id != app.id && ($0.installedBundle ?? $0.bundle) == id }
+    }
+
+    /// Turns Use profile App ID on or off. The same setting as in Install options.
+    /// With another App ID than its own when `appID` is not empty.
+    func use(_ isOn: Bool, profileOf app: AppItem, appID: String = "") {
+        guard var options = find(app)?.options ?? saved.first(where: { $0.id == app.id })?.options else { return }
+        (options.matchesProfileAppID, options.profileAppID) = (isOn, isOn ? appID : "")
+        set(options, for: app)
+    }
+
+    func find(_ app: AppItem) -> AppItem? {
+        // A saved IPA can share a Bundle ID with an installed app. Keep the
+        // library entry pointing at the saved item so its install options and
+        // update notice stay reachable; installed pages keep using apps.
+        if !app.isInstalled, let savedItem = saved.first(where: { $0.id == app.id || ($0.localPath != nil && $0.localPath == app.localPath) }) {
+            return savedItem
+        }
+        if let installed = apps.first(where: { $0.id == app.id }) { return installed }
+        // A source app can be installed under the profile's App ID, which is
+        // different from the source's Bundle ID. Remembered options bridge it.
+        var probe = app
+        if let remembered = optionMemory[app.bundle] { probe.options = remembered }
+        if let installed = apps.first(where: { $0.bundle == probe.shownBundle }) { return installed }
+        return saved.first { $0.id == app.id || ($0.localPath != nil && $0.localPath == app.localPath) }
+    }
+
+    /// True when a source app is on the phone, including when it was installed
+    /// under the profile's App ID.
+    func isInstalled(_ source: SourceApp) -> Bool {
+        var item = AppItem(source)
+        if let remembered = optionMemory[item.bundle] { item.options = remembered }
+        return installed.contains { $0.bundle == item.shownBundle || $0.bundle == item.bundle }
+    }
+
+    /// The newer build waiting for an installed app, if there is one. A saved
+    /// library copy keeps its original Bundle ID, so also match the Bundle ID
+    /// it installs as (which the profile can change) and its file path.
+    func updateItem(for app: AppItem) -> AppItem? {
+        if let direct = pendingUpdates[app.bundle] { return direct }
+        let target = app.shownBundle
+        return pendingUpdates.first { key, pending in
+            key == target
+                || (app.localPath != nil && pending.localPath == app.localPath)
+                || (pending.bundle == app.bundle && !(app.update ?? "").isEmpty && pending.version == app.update)
+        }?.value
+    }
+
+    /// The IPA to use for an install or update. A pending source download comes
+    /// first for updates; installing an already installed app again uses the
+    /// IPA kept from Freeside's own install. New apps use the library copy or
+    /// the source entry itself.
+    func sourceForInstall(of app: AppItem, job: Job) -> AppItem? {
+        if job == .update, let pending = updateItem(for: app) {
+            // The newer IPA and the options chosen for this install go in together.
+            var copy = pending
+            copy.options = app.options
+            return copy
+        }
+        if app.isInstalled {
+            let kept = archivedIPAs[app.bundle]
+                ?? saved.first { $0.id == app.id || $0.id == app.bundle }
+            if var kept = kept {
+                // Options chosen on the installed app's page win over the copy
+                // saved when it was first installed.
+                kept.options = app.options
+                return kept
+            }
+        }
+        if let saved = saved.first { $0.id == app.id || ($0.localPath != nil && $0.localPath == app.localPath) } {
+            return saved
+        }
+        return app
+    }
+
+    func reload() async {
+        isLoading = true
+        let fresh = await service.installedApps()
+        let marks = sideloadedIDs
+        // Drop updates whose app is gone, or whose version is no longer newer.
+        for (bundle, incoming) in pendingUpdates {
+            guard let installed = fresh.first(where: { $0.bundle == bundle }) else {
+                pendingUpdates.removeValue(forKey: bundle)
+                continue
+            }
+            if !incoming.version.isEmpty, !Self.isNewer(incoming.version, than: installed.version) {
+                pendingUpdates.removeValue(forKey: bundle)
+            }
+        }
+        persistUpdates()
+        let previous = Dictionary(apps.map { ($0.bundle, $0) }, uniquingKeysWith: { first, _ in first })
+        apps = fresh.map { app -> AppItem in
+            var app = app
+            // The engine marks apps carrying Freeside's own provisioning
+            // profile; the recorded set also covers installs from older builds.
+            let marked = marks.contains(app.bundle)
+            app.sideloaded = app.sideloaded || marked
+            app.freesideInstalled = app.freesideInstalled || marked
+            // Another team or the App Store means iOS will not replace it directly.
+            let signingTeam = DeviceService.signingProfileTeamID()
+            let otherTeam = !app.teamID.isEmpty && !signingTeam.isEmpty && app.teamID != signingTeam
+            app.isFromElsewhere = !app.sideloaded || otherTeam
+            if let incoming = pendingUpdates[app.bundle] { app.update = incoming.version }
+
+            // What the copy on the phone was installed with comes from the IPA
+            // kept at install time, not from options edited but not installed yet.
+            let archived = archivedIPAs[app.bundle]?.options
+            let remembered = app.freesideInstalled ? rememberedOptions(matching: app) : nil
+            let installed = archived ?? remembered ?? InstallOptions()
+            app.installedOptions = installed
+            app.installedBundle = app.bundle
+            if let old = previous[app.bundle], old.hasOpenChanges {
+                app.options = old.options
+            } else {
+                app.options = installed
+            }
+            if app.added == nil { app.added = archivedIPAs[app.bundle]?.added }
+            return app
+        }
+        pruneMissing()
+        isLoading = false
+    }
+
+    /// An IPA came in, picked here or kept from before. It always joins the
+    /// library as a normal installable file, even when an installed copy has a
+    /// different version. A genuinely newer build is also offered as an update
+    /// on the installed app's page; older builds stay normal installs.
+    ///
+    /// Remembered options are applied to the incoming copy unless it already
+    /// carries explicit options. Returns the stored library item.
+    @discardableResult
+    func add(_ app: AppItem) -> AppItem {
+        var copy = app
+        copy.installed = false
+        copy.update = nil
+        copy.bundlePath = nil
+        let existing = saved.first { $0.id == app.id || ($0.localPath != nil && $0.localPath == app.localPath) }
+        if !copy.options.isChanged {
+            if let existing, existing.options.isChanged {
+                copy.options = existing.options
+            } else if let remembered = optionMemory[copy.bundle] {
+                copy.options = remembered
+            }
+            // Use profile App ID is never on by itself for a new IPA. Only an
+            // installed app keeps it, or its update would become a second app.
+            if find(app)?.isInstalled != true {
+                copy.options.matchesProfileAppID = false
+                copy.options.profileAppID = ""
+            }
+        }
+        if let index = saved.firstIndex(where: { $0.id == app.id || ($0.localPath != nil && $0.localPath == app.localPath) }) {
+            saved[index] = copy
+        } else {
+            saved.append(copy)
+        }
+        persist()
+        let target = copy.shownBundle
+        let installed = apps.first { $0.bundle == target } ?? apps.first { $0.bundle == copy.bundle }
+        if !copy.bundle.isEmpty, let installed, Self.isNewer(copy.version, than: installed.version) {
+            // Updates are keyed by the installed Bundle ID, which can differ
+            // from the IPA's original Bundle ID when Use profile App ID is on.
+            pendingUpdates[installed.bundle] = copy
+            persistUpdates()
+            applyPendingUpdates()
+        }
+        shelf = .saved
+        return copy
+    }
+
+    /// True when `candidate` is a later version than `current`. Missing or
+    /// non-numeric versions never trigger an update prompt.
+    static func isNewer(_ candidate: String, than current: String) -> Bool {
+        let left = candidate.split(whereSeparator: { $0 == "." || $0 == "-" || $0 == "_" }).map(String.init)
+        let right = current.split(whereSeparator: { $0 == "." || $0 == "-" || $0 == "_" }).map(String.init)
+        guard !left.isEmpty, !right.isEmpty else { return false }
+        for index in 0..<max(left.count, right.count) {
+            let a = index < left.count ? left[index] : "0"
+            let b = index < right.count ? right[index] : "0"
+            if let x = Int(a), let y = Int(b) {
+                if x != y { return x > y }
+            } else if a != b {
+                return a > b
+            }
+        }
+        return false
+    }
+
+    /// Looks through the sources for newer versions of installed apps.
+    func checkSourceUpdates(_ sources: [Source]) {
+        let all = sources.flatMap(\.apps)
+        guard !all.isEmpty else { return }
+        var changed = false
+        for app in installed where !app.bundle.isEmpty {
+            // Match the installed Bundle ID either directly, or through the
+            // remembered options when Use profile App ID changed the Bundle ID.
+            var incoming: AppItem?
+            for candidate in all {
+                guard let version = candidate.version, !version.isEmpty,
+                      Self.isNewer(version, than: app.version) else { continue }
+                var item = AppItem(candidate)
+                if let remembered = optionMemory[item.bundle] { item.options = remembered }
+                if item.shownBundle == app.bundle || item.bundle == app.bundle {
+                    incoming = item
+                    break
+                }
+            }
+            guard let incoming else { continue }
+            if let existing = pendingUpdates[app.bundle], existing.localPath != nil { continue }
+            if pendingUpdates[app.bundle]?.version == incoming.version,
+               pendingUpdates[app.bundle]?.download == incoming.download { continue }
+            pendingUpdates[app.bundle] = incoming
+            changed = true
+        }
+        if changed {
+            persistUpdates()
+            applyPendingUpdates()
+        }
+    }
+
+    /// Keeps install options with a saved library entry and remembers them for
+    /// future updates or shared copies of the same IPA.
+    func set(_ options: InstallOptions, for app: AppItem) {
+        remember(options, for: app.bundle)
+        let key = pendingKey(for: app)
+        if let key, var pending = pendingUpdates[key] {
+            pending.options = options
+            pendingUpdates[key] = pending
+            persistUpdates()
+        }
+        // Options changed on an installed app's page should survive closing it.
+        if app.isInstalled, let index = apps.firstIndex(where: { $0.id == app.id || $0.bundle == app.bundle }) {
+            apps[index].options = options
+        }
+        if let index = saved.firstIndex(where: { $0.id == app.id || ($0.localPath != nil && $0.localPath == app.localPath) }) {
+            saved[index].options = options
+            persist()
+        }
+    }
+
+    /// Remembers the options used for an original IPA Bundle ID.
+    func remember(_ options: InstallOptions, for bundle: String) {
+        guard !bundle.isEmpty else { return }
+        if optionMemory[bundle] == options { return }
+        optionMemory[bundle] = options
+        persistMemory()
+    }
+
+    /// The saved options for an original IPA Bundle ID, if there are any.
+    func rememberedOptions(for bundle: String) -> InstallOptions? {
+        guard !bundle.isEmpty else { return nil }
+        return optionMemory[bundle]
+    }
+
+    /// Saved options for an installed app, including the case where Use
+    /// profile App ID changed the installed Bundle ID.
+    func rememberedOptions(matching app: AppItem) -> InstallOptions? {
+        if let direct = optionMemory[app.bundle], direct.isChanged { return direct }
+        for (bundle, options) in optionMemory where options.isChanged && !bundle.isEmpty {
+            let probe = AppItem(name: app.name, bundle: bundle, art: nil, version: app.version,
+                                size: nil, options: options)
+            if probe.shownBundle == app.bundle { return options }
+        }
+        return nil
+    }
+
+    private func pendingKey(for app: AppItem) -> String? {
+        if pendingUpdates[app.bundle] != nil { return app.bundle }
+        let target = app.shownBundle
+        return pendingUpdates.first { key, pending in
+            key == target
+                || (app.localPath != nil && pending.localPath == app.localPath)
+                || (app.download != nil && pending.download == app.download && pending.version == app.version)
+        }?.key
+    }
+
+    /// Remembers that Freeside installed this bundle, so it can show the Sideloaded note.
+    func markSideloaded(_ bundleID: String) {
+        guard !bundleID.isEmpty else { return }
+        var marks = sideloadedIDs
+        marks.insert(bundleID)
+        defaults.set(Array(marks), forKey: Self.sideloadedKey)
+    }
+
+    /// Finishes a successful install or update. `source` is the IPA that was
+    /// installed (a pending update, a library copy or a source app), and
+    /// `ipaPath` is the local IPA the engine actually used, kept for later.
+    func finish(_ app: AppItem, _ job: Job, source: AppItem? = nil, ipaPath: String? = nil) async {
+        if job == .install || job == .update {
+            let used = source ?? app
+            let installedBundle = service.lastInstalledBundleID.flatMap { $0.isEmpty ? nil : $0 }
+                ?? (app.shownBundle.isEmpty ? app.bundle : app.shownBundle)
+            if waiting?.app == app.id || waiting?.app == source?.id || waiting?.app == installedBundle {
+                waiting = nil
+            }
+            // Option memory stays keyed by the original IPA Bundle ID. For an
+            // installed app whose Bundle ID was changed by the profile, the
+            // original key is already remembered from its first install.
+            if source != nil || used.bundle != installedBundle {
+                remember(used.options, for: used.bundle)
+            }
+            var kept = used
+            kept.installed = false
+            kept.update = nil
+            kept.bundlePath = nil
+            if kept.added == nil { kept.added = Date.now.formatted(date: .abbreviated, time: .omitted) }
+            if let ipaPath, FileManager.default.fileExists(atPath: ipaPath) { kept.localPath = ipaPath }
+            if let path = kept.localPath, FileManager.default.fileExists(atPath: path) {
+                archivedIPAs[installedBundle] = kept
+                persistArchived()
+            }
+            if let source, !source.bundle.isEmpty {
+                pendingUpdates.removeValue(forKey: source.bundle)
+            }
+            if !app.bundle.isEmpty { pendingUpdates.removeValue(forKey: app.bundle) }
+            if !installedBundle.isEmpty { pendingUpdates.removeValue(forKey: installedBundle) }
+            if !kept.bundle.isEmpty { pendingUpdates.removeValue(forKey: kept.bundle) }
+            persistUpdates()
+            removeSaved(used)
+            if kept.id != used.id { removeSaved(kept) }
+            // A new Bundle ID made a second app. The copy that was already
+            // installed keeps its installed settings instead of showing open edits.
+            if job == .install, app.isInstalled, app.bundle != installedBundle,
+               let index = apps.firstIndex(where: { $0.bundle == app.bundle }) {
+                apps[index].options = apps[index].installedOptions
+            }
+            shelf = .installed
+        }
+        await reload()
+    }
+
+    func refreshAll() {
+        Task { await reload() }
+    }
+
+    /// Uninstalls an app. When Freeside installed it, its IPA comes back under
+    /// Not installed so it can be installed again. On failure the app stays
+    /// put and false is returned.
+    @discardableResult
+    func uninstall(_ app: AppItem) async -> Bool {
+        let ok = await service.uninstall(bundleID: app.bundle)
+        if ok {
+            if waiting?.app == app.bundle || waiting?.app == app.id { waiting = nil }
+            var ipaInLibrary = false
+            var marks = sideloadedIDs
+            marks.remove(app.bundle)
+            defaults.set(Array(marks), forKey: Self.sideloadedKey)
+            if !app.bundle.isEmpty {
+                pendingUpdates.removeValue(forKey: app.bundle)
+                persistUpdates()
+            }
+            if let kept = archivedIPAs.removeValue(forKey: app.bundle) {
+                var item = kept
+                item.installed = false
+                item.update = nil
+                item.bundlePath = nil
+                let path = item.localPath
+                let exists = path.map { FileManager.default.fileExists(atPath: $0) } ?? false
+                if path == nil || exists {
+                    if let index = saved.firstIndex(where: { $0.id == item.id || (path != nil && $0.localPath == path) }) {
+                        // A newer IPA added while the app was installed is worth
+                        // keeping over the older one Freeside installed.
+                        if Self.isNewer(item.shownVersion, than: saved[index].shownVersion) {
+                            saved[index] = item
+                        }
+                    } else {
+                        saved.append(item)
+                    }
+                    persist()
+                    ipaInLibrary = true
+                }
+                persistArchived()
+            }
+            await reload()
+            if !ipaInLibrary, saved.contains(where: { $0.shownBundle == app.bundle || $0.bundle == app.bundle || $0.id == app.bundle }) {
+                ipaInLibrary = true
+            }
+            if ipaInLibrary {
+                gone = Gone(text: "The IPA of \(app.shownName) is still in your library", button: "Show") { [weak self] in
+                    self?.shelf = .saved
+                }
+            }
+        }
+        return ok
+    }
+
+    /// The app leaves the library, with a few seconds to take it back. The IPA
+    /// file stays in Documents, so Undo brings the entry straight back.
+    func delete(_ app: AppItem) {
+        guard let index = saved.firstIndex(where: { $0.id == app.id || ($0.localPath != nil && $0.localPath == app.localPath) }) else { return }
+        let old = saved.remove(at: index)
+        if waiting?.app == old.id { waiting = nil }
+        persist()
+        gone = Gone(text: "\(old.shownName) is deleted") { [weak self] in
+            guard let self, !self.saved.contains(where: { $0.id == old.id }) else { return }
+            self.saved.insert(old, at: min(index, self.saved.count))
+            self.persist()
+        }
+    }
+
+    // MARK: - Storage
+
+    private var sideloadedIDs: Set<String> {
+        Set(defaults.stringArray(forKey: Self.sideloadedKey) ?? [])
+    }
+
+    private func applyPendingUpdates() {
+        var fresh = apps
+        for index in fresh.indices {
+            fresh[index].update = pendingUpdates[fresh[index].bundle]?.version
+        }
+        apps = fresh
+    }
+
+    private func removeSaved(_ app: AppItem) {
+        saved.removeAll { $0.id == app.id || ($0.localPath != nil && $0.localPath == app.localPath) }
+        persist()
+    }
+
+    private func pruneMissing() {
+        let before = saved.count
+        saved.removeAll { app in
+            guard let path = app.localPath else { return false }
+            return !FileManager.default.fileExists(atPath: path)
+        }
+        if saved.count != before { persist() }
+        let archivedBefore = archivedIPAs.count
+        archivedIPAs = archivedIPAs.filter { _, app in
+            guard let path = app.localPath else { return false }
+            return FileManager.default.fileExists(atPath: path)
+        }
+        if archivedIPAs.count != archivedBefore { persistArchived() }
+    }
+
+    private func persist() {
+        guard let data = try? JSONEncoder().encode(saved) else { return }
+        defaults.set(data, forKey: Self.savedKey)
+    }
+
+    private func persistUpdates() {
+        guard let data = try? JSONEncoder().encode(pendingUpdates) else { return }
+        defaults.set(data, forKey: Self.updatesKey)
+    }
+
+    private func persistMemory() {
+        guard let data = try? JSONEncoder().encode(optionMemory) else { return }
+        defaults.set(data, forKey: Self.optionMemoryKey)
+    }
+
+    private func persistArchived() {
+        guard let data = try? JSONEncoder().encode(archivedIPAs) else { return }
+        defaults.set(data, forKey: Self.archivedKey)
+    }
+
+    private func persistWaiting() {
+        guard let waiting, let data = try? JSONEncoder().encode(waiting) else {
+            defaults.removeObject(forKey: Self.waitingKey)
+            return
+        }
+        defaults.set(data, forKey: Self.waitingKey)
+    }
+
+    private static func load<T: Decodable>(_ type: T.Type, key: String, defaults: UserDefaults) -> T? {
+        guard let data = defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+}
