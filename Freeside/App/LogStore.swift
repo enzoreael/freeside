@@ -24,6 +24,7 @@ final class LogStore {
     private(set) var lines: [LogLine] = []
     private var captureStarted = false
     private let limit = 2500
+    private static let maxLogBytes = 2 * 1024 * 1024
 
     init(lines: [LogLine] = []) { self.lines = lines }
 
@@ -101,9 +102,28 @@ final class LogStore {
         let text = "\(time) \(message)\n"
         guard let data = text.data(using: .utf8) else { return }
         if let handle = try? FileHandle(forWritingTo: url) {
-            _ = try? handle.seekToEnd()
-            try? handle.write(contentsOf: data)
-            try? handle.close()
+            let size = (try? handle.seekToEnd()) ?? 0
+            if size + UInt64(data.count) > UInt64(Self.maxLogBytes) {
+                try? handle.close()
+                if let existing = try? Data(contentsOf: url) {
+                    var combined = existing
+                    combined.append(data)
+                    let keep = Self.maxLogBytes / 2
+                    if combined.count > keep {
+                        var start = combined.count - keep
+                        if let nl = combined[start...].firstIndex(of: 0x0A), nl + 1 < combined.count {
+                            start = nl + 1
+                        }
+                        combined = Data(combined[start...])
+                    }
+                    try? combined.write(to: url, options: .atomic)
+                } else {
+                    try? data.write(to: url, options: .atomic)
+                }
+            } else {
+                try? handle.write(contentsOf: data)
+                try? handle.close()
+            }
         } else {
             try? data.write(to: url, options: .atomic)
         }

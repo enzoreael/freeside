@@ -150,6 +150,7 @@ struct RootView: View {
             didStart = true
             // Apple's developer portal needs the UDID to put this iPhone in a profile.
             DeviceIdentity.known = { DeviceService.deviceUDID }
+            AppLibrary.cleanupStaleArtifacts()
             await library.reload()
             await library.repairMissingIcons()
             #if DEBUG

@@ -473,17 +473,69 @@ final class AppLibrary {
         return ok
     }
 
-    /// The app leaves the library, with a few seconds to take it back. The IPA
-    /// file stays in Documents, so Undo brings the entry straight back.
+    /// The app leaves the library, with a few seconds to take it back. If Undo
+    /// isn't tapped, the unreferenced IPA file is removed from Documents.
     func delete(_ app: AppItem) {
         guard let index = saved.firstIndex(where: { $0.id == app.id || ($0.localPath != nil && $0.localPath == app.localPath) }) else { return }
         let old = saved.remove(at: index)
         if waiting?.app == old.id { waiting = nil }
         persist()
+        let pathToClean = old.localPath
         gone = Gone(text: "\(old.shownName) is deleted") { [weak self] in
             guard let self, !self.saved.contains(where: { $0.id == old.id }) else { return }
             self.saved.insert(old, at: min(index, self.saved.count))
             self.persist()
+        }
+        if let pathToClean {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(8))
+                guard let self else { return }
+                let stillSaved = self.saved.contains { $0.localPath == pathToClean }
+                let stillArchived = self.archivedIPAs.values.contains { $0.localPath == pathToClean }
+                guard !stillSaved, !stillArchived else { return }
+                Self.removeLocalIPAIfManaged(pathToClean)
+            }
+        }
+    }
+
+    private static func removeLocalIPAIfManaged(_ path: String) {
+        let fm = FileManager.default
+        let target = URL(fileURLWithPath: path).standardizedFileURL.path
+        guard fm.fileExists(atPath: target) else { return }
+        let docs = URL.documentsDirectory.standardizedFileURL.path
+        guard target.hasPrefix(docs + "/") else { return }
+        guard target.lowercased().hasSuffix(".ipa") else { return }
+        try? fm.removeItem(atPath: target)
+    }
+
+    /// Removes stale temporary signing artifacts left by crashes or kernel panics.
+    static func cleanupStaleArtifacts() {
+        let fm = FileManager.default
+        let docs = URL.documentsDirectory
+        try? fm.removeItem(at: docs.appending(path: "_autosign.ipa"))
+        let tmp = URL.temporaryDirectory
+        try? fm.removeItem(at: tmp.appending(path: "zsign_folder"))
+        if let entries = try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil) {
+            for entry in entries {
+                let name = entry.lastPathComponent
+                if name.hasPrefix("freeside_appid_") || name.hasPrefix("freeside_tweaks_") {
+                    try? fm.removeItem(at: entry)
+                }
+            }
+        }
+        // Also prune orphaned ReplaceBackup folders older than 24 hours.
+        let backupRoot = docs.appending(path: "ReplaceBackup")
+        if let backups = try? fm.contentsOfDirectory(at: backupRoot, includingPropertiesForKeys: [.contentModificationDateKey]) {
+            let cutoff = Date().addingTimeInterval(-24 * 60 * 60)
+            for item in backups {
+                if let date = try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                   date < cutoff {
+                    try? fm.removeItem(at: item)
+                }
+            }
+            if (try? fm.contentsOfDirectory(atPath: backupRoot.path))?.isEmpty == true {
+                try? fm.removeItem(at: backupRoot)
+            }
         }
     }
 
