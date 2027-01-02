@@ -237,7 +237,7 @@ enum SigningProblem: Hashable {
 
     var title: String {
         switch self {
-        case .notInstalled(let store): "\(store) isn't on this iPhone"
+        case .notInstalled(let store): L("%@ isn't on this iPhone", store)
         case .nothingCameBack: "No certificate came back"
         case .unreadable: "That file can't be opened"
         case .notSaved: "That couldn't be saved"

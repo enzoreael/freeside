@@ -164,7 +164,7 @@ struct Pill: View {
         let button = Button { if !isBusy { action() } } label: {
             HStack(spacing: 8) {
                 if isBusy { ProgressView().controlSize(.small).tint(loud ? Palette.onInk : color) } else if let icon { Icon(icon, size: 20) }
-                Text(title).font(wide ? .body.weight(.semibold) : .subheadline.weight(.semibold))
+                Text(LocalizedStringKey(title)).font(wide ? .body.weight(.semibold) : .subheadline.weight(.semibold))
             }
                 .foregroundStyle(!isEnabled ? Palette.faint : loud ? Palette.onInk : color)
                 .lineLimit(1)
@@ -272,7 +272,7 @@ struct SwipeCard<Content: View>: View {
             .onChange(of: isOpen) { _, new in settle(new) }
             .sensoryFeedback(.selection, trigger: isOpen) { _, new in new }
             // VoiceOver cannot swipe the card, so it gets the button as an action.
-            .accessibilityAction(named: actionTitle, action)
+            .accessibilityAction(named: LocalizedStringKey(actionTitle), action)
     }
 
     private var button: some View {
@@ -282,7 +282,7 @@ struct SwipeCard<Content: View>: View {
         } label: {
             VStack(spacing: 3) {
                 Icon("trash", size: 20)
-                Text(actionTitle).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(LocalizedStringKey(actionTitle)).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundStyle(Palette.onInk)
             .frame(width: width)
@@ -317,8 +317,8 @@ struct Note: View {
             Icon(icon, size: iconSize).foregroundStyle(color)
                 .alignmentGuide(.firstTextBaseline) { $0.height * 0.84 }
             VStack(alignment: .leading, spacing: 2) {
-                Text(text).style(.line, color == Palette.steel ? Palette.quiet : color)
-                if let more { Text(more).style(.line, Palette.faint) }
+                Text(LocalizedStringKey(text)).style(.line, color == Palette.steel ? Palette.quiet : color)
+                if let more { Text(LocalizedStringKey(more)).style(.line, Palette.faint) }
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -350,7 +350,7 @@ struct GroupCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let title {
-                Text(title).style(.label, Palette.quiet).padding(.leading, 18).accessibilityAddTraits(.isHeader)
+                Text(LocalizedStringKey(title)).style(.label, Palette.quiet).padding(.leading, 18).accessibilityAddTraits(.isHeader)
             }
             VStack(spacing: 0) { content }
                 .padding(.vertical, 5)
@@ -374,8 +374,8 @@ struct Row<Trailing: View>: View {
         HStack(spacing: 12) {
             if let icon { Icon(icon, size: 20).foregroundStyle(iconColor) }
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).style(.row, titleColor)
-                if let line { Text(line).style(.line, lineColor) }
+                Text(LocalizedStringKey(title)).style(.row, titleColor)
+                if let line { Text(LocalizedStringKey(line)).style(.line, lineColor) }
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 8)
@@ -390,7 +390,7 @@ struct Row<Trailing: View>: View {
 
 extension Row where Trailing == Text {
     init(icon: String? = nil, title: String, value: String) {
-        self.init(icon: icon, title: title, trailing: { Text(value).font(.body).foregroundStyle(Palette.quiet) })
+        self.init(icon: icon, title: title, trailing: { Text(LocalizedStringKey(value)).font(.body).foregroundStyle(Palette.quiet) })
     }
 }
 
@@ -414,15 +414,15 @@ struct StatusRow: View {
             } else {
                 Row(icon: icon, title: title) {
                     HStack(spacing: 8) {
-                        Text(value).style(.line, color)
+                        Text(LocalizedStringKey(value)).style(.line, color)
                         signView
                     }
                 }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-        .accessibilityValue(value)
+        .accessibilityLabel(LocalizedStringKey(title))
+        .accessibilityValue(LocalizedStringKey(value))
     }
 
     @ViewBuilder private var signView: some View {
@@ -445,7 +445,7 @@ struct CompatibilityRow: View {
     var body: some View {
         StatusRow(icon: "phone", title: "Compatibility", value: "iOS \(version)",
                   color: supported ? Palette.good : Palette.fail, sign: supported ? .check : .failed)
-            .accessibilityValue("iOS \(version) \(supported ? "supported" : "not supported")")
+            .accessibilityValue(L("iOS %@ %@", version, L(supported ? "supported" : "not supported")))
     }
 }
 
@@ -515,7 +515,7 @@ struct AppRow<Trailing: View>: View {
             Artwork(art: art, name: name, size: 38)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).style(.row, titleColor)
-                Text(line).style(.line, Palette.quiet).lineLimit(1).truncationMode(.middle).minimumScaleFactor(0.8)
+                Text(LocalizedStringKey(line)).style(.line, Palette.quiet).lineLimit(1).truncationMode(.middle).minimumScaleFactor(0.8)
             }
             Spacer(minLength: 8)
             trailing
@@ -540,7 +540,7 @@ struct ArtRow<Trailing: View>: View {
             Artwork(art: art, name: title)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).style(.row).fontWeight(.medium).lineLimit(1)
-                Text(line).style(.line, lineColor).lineLimit(1)
+                Text(LocalizedStringKey(line)).style(.line, lineColor).lineLimit(1)
             }
             Spacer(minLength: 8)
             trailing
@@ -561,7 +561,7 @@ struct SearchBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Icon("search", size: 19).foregroundStyle(Palette.quiet)
-            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Palette.faint))
+            TextField(LocalizedStringKey(prompt), text: $text, prompt: Text(LocalizedStringKey(prompt)).foregroundStyle(Palette.faint))
                 .style(.row)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
@@ -591,10 +591,10 @@ struct Nothing: View {
     var body: some View {
         VStack(spacing: 0) {
             Icon(icon, size: 52).foregroundStyle(Palette.quiet)
-            Text(title).font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
+            Text(LocalizedStringKey(title)).font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
                 .padding(.top, 16)
                 .accessibilityAddTraits(.isHeader)
-            Text(text).style(.line, Palette.quiet).padding(.top, 4)
+            Text(LocalizedStringKey(text)).style(.line, Palette.quiet).padding(.top, 4)
             if let button { Pill(title: button.title, action: button.action).padding(.top, 20) }
         }
         .multilineTextAlignment(.center)
@@ -621,7 +621,7 @@ extension View {
         if isTab {
             page.glidingTitle(title)
         } else {
-            page.navigationTitle(title).toolbarTitleDisplayMode(.inline)
+            page.navigationTitle(LocalizedStringKey(title)).toolbarTitleDisplayMode(.inline)
         }
     }
 
@@ -666,7 +666,7 @@ private struct TitleOnScroll: ViewModifier {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text(title).font(.headline).foregroundStyle(Palette.ink).lineLimit(1)
+                    Text(LocalizedStringKey(title)).font(.headline).foregroundStyle(Palette.ink).lineLimit(1)
                         .opacity(isPast ? 1 : 0)
                         .offset(y: isPast ? 0 : 12)
                         .animation(Motion.glide, value: isPast)

@@ -111,7 +111,7 @@ struct SettingsView: View {
     @ViewBuilder private var version: some View {
         if updates.hasUpdate {
             Link(destination: updates.releaseURL) {
-                StatusRow(icon: "version", title: "Version", value: "\(updates.latestVersion) is out", color: Palette.good, sign: .more)
+                StatusRow(icon: "version", title: "Version", value: L("%@ is out", updates.latestVersion), color: Palette.good, sign: .more)
             }
             .buttonStyle(Pressable())
         } else {

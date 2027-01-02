@@ -84,7 +84,7 @@ struct AddSourceSheet: View {
 
     private func preview(_ source: Source) -> some View {
         VStack(spacing: 22) {
-            SheetHeader(picture: .app(art: source.art, name: source.name), title: "Add \(source.name)?",
+            SheetHeader(picture: .app(art: source.art, name: source.name), title: L("Add %@?", source.name),
                         text: source.count)
             if faces(source).count > 1 {
                 HStack(spacing: 10) {

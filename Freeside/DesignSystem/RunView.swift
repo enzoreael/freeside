@@ -85,7 +85,7 @@ struct RunView: View {
                 // Apps are steps of their own and need no last one.
                 if plan.steps.last?.app == nil { row(plan.steps.count, .init(title: plan.finish, icon: "verified")) }
                 if visible.count < plan.steps.count {
-                    Text("\(min(step + 1, plan.steps.count)) of \(plan.steps.count)").font(.footnote).foregroundStyle(Palette.quiet)
+                    Text(L("%lld of %lld", min(step + 1, plan.steps.count), plan.steps.count)).font(.footnote).foregroundStyle(Palette.quiet)
                         .monospacedDigit().padding(.vertical, 6)
                 }
             }
@@ -157,7 +157,7 @@ struct RunView: View {
             } else {
                 Icon(item.icon, size: 20).foregroundStyle(isCurrent && phase == .running ? Palette.steel : color).frame(width: 26)
             }
-            Text(item.title).style(.row, color).frame(maxWidth: .infinity, alignment: .leading)
+            Text(LocalizedStringKey(item.title)).style(.row, color).frame(maxWidth: .infinity, alignment: .leading)
             ZStack {
                 if isDone {
                     Icon("check", size: 19).foregroundStyle(Palette.good).transition(.scale(scale: 0.4).combined(with: .opacity))
@@ -174,8 +174,8 @@ struct RunView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[index] = $0 }
         .padding(.horizontal, 6)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(item.title)
-        .accessibilityValue(isDone ? "Done" : !isCurrent ? "Waiting" : phase == .failed ? "Failed" : "Running")
+        .accessibilityLabel(LocalizedStringKey(item.title))
+        .accessibilityValue(LocalizedStringKey(isDone ? "Done" : !isCurrent ? "Waiting" : phase == .failed ? "Failed" : "Running"))
     }
 
     private var title: String {
@@ -202,7 +202,7 @@ struct RunView: View {
                 Pill(title: "Cancel", wide: true) { dismiss() }
                 if let hint = plan.hint {
                     // The line under the title says it now. The room stays, so nothing jumps.
-                    Text(phase == .done ? " " : hint).font(.footnote).foregroundStyle(Palette.quiet).multilineTextAlignment(.center)
+                    Text(LocalizedStringKey(phase == .done ? " " : hint)).font(.footnote).foregroundStyle(Palette.quiet).multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, minHeight: 48)
                 }
             }
@@ -361,7 +361,7 @@ struct QuietButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if let icon { Icon(icon, size: 20) }
-                Text(title).font(TextStyle.row.font)
+                Text(LocalizedStringKey(title)).font(TextStyle.row.font)
             }
             .foregroundStyle(color)
             .frame(maxWidth: .infinity, minHeight: 48)

@@ -44,7 +44,7 @@ extension Popup {
     static func remove(_ app: AppItem, _ action: @escaping () -> Void) -> Popup {
         Popup(
             picture: (app.shownArt, app.shownName),
-            title: app.isInstalled ? "Uninstall \(app.shownName)?" : "Delete \(app.shownName)?",
+            title: app.isInstalled ? L("Uninstall %@?", app.shownName) : L("Delete %@?", app.shownName),
             text: !app.isInstalled ? "You need the IPA again if you want it back"
                 : app.freesideInstalled ? "Everything saved in the app goes too. The IPA stays in your library"
                 : "Everything saved in the app goes too",
@@ -55,7 +55,7 @@ extension Popup {
 
     static func remove(_ source: Source, _ action: @escaping () -> Void) -> Popup {
         Popup(
-            picture: (source.art, source.name), title: "Remove \(source.name)?",
+            picture: (source.art, source.name), title: L("Remove %@?", source.name),
             text: "Your apps stay but they won't get updates from here",
             choices: [Choice(title: "Remove", icon: "trash", look: .danger, action: action)]
         )
@@ -155,7 +155,7 @@ private struct PopupSheet: View {
             ForEach(Array(popup.steps.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text("\(index + 1)").font(.body.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.steel)
-                    Text(step).style(.row).fixedSize(horizontal: false, vertical: true)
+                    Text(LocalizedStringKey(step)).style(.row).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }

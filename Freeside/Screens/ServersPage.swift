@@ -61,7 +61,7 @@ struct ServersPage: View {
                 Button { remove(server) } label: { Icon("trash", size: 20).foregroundStyle(Palette.quiet).frame(width: 44, height: 44) }
                     .buttonStyle(Pressable())
                     .padding(.trailing, 6)
-                    .accessibilityLabel("Remove \(server.name)")
+                    .accessibilityLabel(L("Remove %@", server.name))
             }
         }
     }
@@ -70,7 +70,7 @@ struct ServersPage: View {
     @ViewBuilder private func health(_ server: SignInServer) -> some View {
         switch servers.health[server.id] {
         case .checking, nil: ProgressView().controlSize(.small)
-        case .works(let ms): Text(ms < 400 ? "Fast" : "Works").style(.line, Palette.good)
+        case .works(let ms): Text(LocalizedStringKey(ms < 400 ? "Fast" : "Works")).style(.line, Palette.good)
         case .silent: Text("No answer").style(.line, Palette.warn)
         }
     }
@@ -85,7 +85,7 @@ struct ServersPage: View {
     private func remove(_ server: SignInServer) {
         let wasChosen = servers.chosen == server.id
         servers.remove(server)
-        gone = Gone(text: "\(server.name) is gone") { servers.bringBack(server, wasChosen: wasChosen) }
+        gone = Gone(text: L("%@ is gone", server.name)) { servers.bringBack(server, wasChosen: wasChosen) }
     }
 
     private var ask: Popup {
@@ -93,7 +93,7 @@ struct ServersPage: View {
             icon: "server", color: Palette.steel, title: "Add your own server", text: "It goes first and the others stay as backup",
             field: .init(prompt: "ani.example.com", done: "Add server", isSecret: false) { text in
                 do throws(SignInServers.AddProblem) {
-                    gone = Gone(text: "\(try servers.add(text).name) goes first now", isGood: true)
+                    gone = Gone(text: L("%@ goes first now", try servers.add(text).name), isGood: true)
                 } catch {
                     popup = switch error {
                     case .notAnAddress: .problem("That address doesn't work", "It looks like ani.example.com and needs https")

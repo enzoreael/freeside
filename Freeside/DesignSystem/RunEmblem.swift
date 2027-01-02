@@ -87,11 +87,11 @@ struct RunHeader<Picture: View>: View {
         HStack(spacing: 16) {
             picture
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).style(.heading).accessibilityAddTraits(.isHeader)
+                Text(LocalizedStringKey(title)).style(.heading).accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
                     .id(title).transition(.blurReplace)
                 if let line, !line.isEmpty {
-                    Text(line).style(.line, isProblem ? Palette.fail : Palette.quiet).fixedSize(horizontal: false, vertical: true)
+                    Text(LocalizedStringKey(line)).style(.line, isProblem ? Palette.fail : Palette.quiet).fixedSize(horizontal: false, vertical: true)
                         .id(line).transition(.blurReplace)
                 }
                 if let detail, !detail.isEmpty {

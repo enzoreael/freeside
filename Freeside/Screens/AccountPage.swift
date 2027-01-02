@@ -73,7 +73,7 @@ struct AccountPage: View {
 
             GroupCard(title: "Apple ID") {
                 Row(icon: "developer", title: "Team", value: profiles.teamID)
-                NavigationLink { AppIDsPage() } label: { link("id", "App IDs", account.isKnown ? "\(account.appIDs.count) in use" : "") }
+                NavigationLink { AppIDsPage() } label: { link("id", "App IDs", account.isKnown ? L("%lld in use", account.appIDs.count) : "") }
                     .buttonStyle(Pressable())
             }
         }
@@ -94,9 +94,9 @@ struct AccountPage: View {
             .padding(.top, 6)
 
             GroupCard {
-                Row(icon: "verified", title: "Your app gets its own profile", line: "Apple creates it for \(app?.shownName ?? "you")") { EmptyView() }
+                Row(icon: "verified", title: "Your app gets its own profile", line: L("Apple creates it for %@", app?.shownName ?? L("you"))) { EmptyView() }
                 Row(icon: "tweak", title: "More things work", line: "Like Now Playing and saved passwords") { EmptyView() }
-                Row(icon: "account", title: "Any free Apple ID is enough", line: "It covers \(AppleAccount.limit) new App IDs every 7 days") { EmptyView() }
+                Row(icon: "account", title: "Any free Apple ID is enough", line: L("It covers %lld new App IDs every 7 days", AppleAccount.limit)) { EmptyView() }
             }
 
             VStack(spacing: 10) {
@@ -137,13 +137,13 @@ struct AccountPage: View {
     private func finishSigningIn() {
         guard account.isSignedIn else { return }
         if app != nil, let made { return hasProfile(made) }
-        gone = Gone(text: "You're signed in as \(account.shownName)", isGood: true)
+        gone = Gone(text: L("You're signed in as %@", account.shownName), isGood: true)
     }
 
     private func link(_ icon: String, _ title: String, _ value: String) -> some View {
         Row(icon: icon, title: title) {
             HStack(spacing: 6) {
-                Text(value).style(.row, Palette.quiet)
+                Text(LocalizedStringKey(value)).style(.row, Palette.quiet)
                 Chevron()
             }
         }
@@ -170,7 +170,7 @@ struct AccountPage: View {
                     }
                     .buttonStyle(Pressable())
                     .padding(.trailing, -13)
-                    .accessibilityLabel("Remove the profile for \(profile.name)")
+                    .accessibilityLabel(L("Remove the profile for %@", profile.name))
                 }
             }
             if account.isSignedIn, !without.isEmpty {
@@ -188,7 +188,7 @@ struct AccountPage: View {
         let users = library.apps(using: profile)
         for app in users { library.use(false, profileOf: app) }
         withAnimation(Motion.glide) { profiles.remove(profile) }
-        gone = Gone(text: "The profile for \(profile.name) is gone") {
+        gone = Gone(text: L("The profile for %@ is gone", profile.name)) {
             profiles.bringBack(profile)
             for app in users { library.set(app.options, for: app) }
         }
@@ -203,10 +203,10 @@ struct AccountPage: View {
         if !made.isEmpty {
             // Chosen for this app on purpose, so there is nothing left to ask.
             library.use(true, profileOf: app, appID: made)
-            gone = Gone(text: "\(app.shownName) uses the App ID of \(account.name(of: made) ?? "another app")", isGood: true)
+            gone = Gone(text: L("%@ uses the App ID of %@", app.shownName, account.name(of: made) ?? L("another app")), isGood: true)
             return
         }
-        gone = Gone(text: "\(app.shownName) has its profile", isGood: true, button: "Use it") { library.use(true, profileOf: app) }
+        gone = Gone(text: L("%@ has its profile", app.shownName), isGood: true, button: "Use it") { library.use(true, profileOf: app) }
     }
 }
 
@@ -217,8 +217,8 @@ private struct AppIDsPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text(!account.isKnown ? "Only a new App ID uses one of your \(AppleAccount.limit) weekly slots. Apple hasn't said how many you have left yet" : account.hasLimit
-                ? "Only a new App ID uses one of your \(AppleAccount.limit) weekly slots. You have \(account.left) left. Reusing an App ID already on your account costs nothing, and installing without Use profile App ID costs nothing too"
+            Text(!account.isKnown ? L("Only a new App ID uses one of your %lld weekly slots. Apple hasn't said how many you have left yet", AppleAccount.limit) : account.hasLimit
+                ? L("Only a new App ID uses one of your %lld weekly slots. You have %lld left. Reusing an App ID already on your account costs nothing, and installing without Use profile App ID costs nothing too", AppleAccount.limit, account.left)
                 : "Only a new App ID uses a slot, and your paid account has no weekly limit. You can reuse one of these for another app in its Install options, or install without Use profile App ID")
                 .style(.line, Palette.quiet)
                 .fixedSize(horizontal: false, vertical: true)

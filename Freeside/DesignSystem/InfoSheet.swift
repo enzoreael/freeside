@@ -36,13 +36,13 @@ struct InfoSheet: View {
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(info.lines) { line in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(line.label).font(.footnote).foregroundStyle(Palette.faint)
+                                Text(LocalizedStringKey(line.label)).font(.footnote).foregroundStyle(Palette.faint)
                                 // Breaks after a dot, never with a dash that is not part of the ID.
                                 Text(line.value.replacing(".", with: ".\u{200B}")).font(.subheadline.monospaced()).foregroundStyle(line.color)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(line.label)
+                            .accessibilityLabel(LocalizedStringKey(line.label))
                             .accessibilityValue(line.value)
                         }
                     }
@@ -77,7 +77,7 @@ struct InfoSheet: View {
     private func point(_ icon: String, _ color: Color, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Icon(icon, size: 19).foregroundStyle(color).padding(.top, 1)
-            Text(text).style(.line, Palette.ink).fixedSize(horizontal: false, vertical: true)
+            Text(LocalizedStringKey(text)).style(.line, Palette.ink).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }

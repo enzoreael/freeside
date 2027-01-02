@@ -85,7 +85,7 @@ struct SourcesView: View {
                             Artwork(art: source.art, name: source.name, size: 38)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(source.name).style(.row).lineLimit(1).minimumScaleFactor(0.8)
-                                Text(state.text).style(.line, state.isGood ? Palette.quiet : Palette.warn).lineLimit(1)
+                                Text(LocalizedStringKey(state.text)).style(.line, state.isGood ? Palette.quiet : Palette.warn).lineLimit(1)
                             }
                             Spacer(minLength: 8)
                             Chevron()
@@ -162,9 +162,9 @@ private struct SourcePage: View {
                 VStack(alignment: .leading, spacing: 22) {
                     CoverHeader(art: source.art, title: source.name) {
                         let state = library.state(of: source)
-                        Text(state.text).style(.line, state.isGood ? Palette.ink.opacity(0.82) : Palette.warn)
+                        Text(LocalizedStringKey(state.text)).style(.line, state.isGood ? Palette.ink.opacity(0.82) : Palette.warn)
                         if source.readAt != .distantPast {
-                            Text("Checked \(source.readAt.formatted(.relative(presentation: .named)))").style(.line, Palette.ink.opacity(0.6))
+                            Text(L("Checked %@", source.readAt.formatted(.relative(presentation: .named)))).style(.line, Palette.ink.opacity(0.6))
                         }
                     }
                     if let about = source.about, !about.isEmpty { LongText(text: about) }

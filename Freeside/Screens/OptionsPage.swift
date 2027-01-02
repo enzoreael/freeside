@@ -75,19 +75,19 @@ struct OptionsPage: View {
 
     /// What the app will be called for iOS, or why that is a problem.
     private var idNote: (text: String, color: Color, icon: String) {
-        if let blocker { return ("\(blocker.shownName) is here already with another certificate so Freeside replaces it and keeps its data", Palette.warn, "warning") }
+        if let blocker { return (L("%@ is here already with another certificate so Freeside replaces it and keeps its data", blocker.shownName), Palette.warn, "warning") }
         if canInstall, let there = library.installed(with: changed.shownBundle, except: app) {
-            return ("Takes the place of \(there.shownName) because both have the same ID", Palette.warn, "warning")
+            return (L("Takes the place of %@ because both have the same ID", there.shownName), Palette.warn, "warning")
         }
         if options.matchesProfileAppID {
             if profile?.fitsAnyApp == true { return ("Your profile fits any app so this changes nothing", Palette.quiet, "info") }
-            return ("Installs as \(profileAppID)", Palette.quiet, "install")
+            return (L("Installs as %@", profileAppID), Palette.quiet, "install")
         }
         if !bundleLooksValid { return ("Use letters and numbers with a dot in between like com.name.app", Palette.fail, "warning") }
         if options.spoofsAppID, profileAppID == app.bundle {
             return ("The App ID already fits so Spoof App ID changes nothing", Palette.warn, "warning")
         }
-        return ("Installs as \(currentBundle)", Palette.quiet, "install")
+        return (L("Installs as %@", currentBundle), Palette.quiet, "install")
     }
 
     /// Has the same ID and another certificate. The sheet that opens asks before anything is lost.
@@ -136,7 +136,7 @@ struct OptionsPage: View {
                         }
                         .buttonStyle(Pressable())
                         .padding(.trailing, -13)
-                        .accessibilityLabel("Remove \(tweak)")
+                        .accessibilityLabel(L("Remove %@", tweak))
                     }
                 }
                 HStack(spacing: 0) {
@@ -160,19 +160,18 @@ struct OptionsPage: View {
                 let canRun = canInstall && lostTweak == nil
                 if startsFirst || needsProfile, canRun { StartsFirst(profile: needsProfile ? changed : nil) }
                 if changed.becomesSecondApp, canRun {
-                    let lead = needsProfile ? "Create profile and " : startsFirst ? "Start and " : ""
                     VStack(spacing: 6) {
-                        Pill(title: lead.isEmpty ? "Update current one" : lead + "update current one",
+                        Pill(title: needsProfile ? L("Create profile and update current one") : startsFirst ? L("Start and update current one") : "Update current one",
                              icon: "update", wide: true, loud: true) {
                             run(replacingCurrent: true)
                         }
-                        Pill(title: lead.isEmpty ? "Install a second one" : lead + "install a second one",
+                        Pill(title: needsProfile ? L("Create profile and install a second one") : startsFirst ? L("Start and install a second one") : "Install a second one",
                              icon: "copy", wide: true) {
                             run(replacingCurrent: false)
                         }
                     }
                 } else {
-                    Pill(title: needsProfile ? "Create profile and \(isUpdate ? "update" : "install")" : buttonTitle(startsFirst),
+                    Pill(title: needsProfile ? L("Create profile and %@", isUpdate ? L("update") : L("install")) : buttonTitle(startsFirst),
                          icon: needsProfile ? "verified" : startsFirst ? "access" : isUpdate ? "update" : "install", wide: true, loud: true) {
                         run(replacingCurrent: false)
                     }
@@ -240,7 +239,7 @@ struct OptionsPage: View {
 
     private func say(_ added: [String]) {
         guard !added.isEmpty else { return }
-        gone = Gone(text: added.count == 1 ? "\(added[0]) is added to \(app.shownName)" : "\(added.count) tweaks are added to \(app.shownName)", isGood: true) {
+        gone = Gone(text: added.count == 1 ? L("%@ is added to %@", added[0], app.shownName) : L("%lld tweaks are added to %@", added.count, app.shownName), isGood: true) {
             options.tweaks.removeAll { added.contains($0) }
         }
     }
@@ -248,7 +247,7 @@ struct OptionsPage: View {
     private func takeOut(_ tweak: String) {
         guard let index = options.tweaks.firstIndex(of: tweak) else { return }
         withAnimation(Motion.glide) { _ = options.tweaks.remove(at: index) }
-        gone = Gone(text: "\(tweak) is out") {
+        gone = Gone(text: L("%@ is removed from the app", tweak)) {
             if !options.tweaks.contains(tweak) { options.tweaks.insert(tweak, at: min(index, options.tweaks.count)) }
         }
     }
@@ -286,7 +285,7 @@ struct OptionsPage: View {
             }
             .menuIndicator(.hidden)
             .accessibilityLabel("Icon")
-            .accessibilityValue(options.iconPath == nil ? "Original" : "Your own")
+            .accessibilityValue(LocalizedStringKey(options.iconPath == nil ? "Original" : "Your own"))
             back("icon", isShown: options.iconPath != nil, originalIcon).padding(.leading, 2).padding(.trailing, -10)
         }
         .padding(.trailing, 18)
@@ -352,7 +351,7 @@ struct OptionsPage: View {
         let old = TweakFiles.all.filter { !options.tweaks.contains($0) }
         let label = HStack(spacing: 12) {
             Icon("plus", size: 20).foregroundStyle(Palette.quiet)
-            Text(options.tweaks.isEmpty ? "Add tweaks" : "Add more").style(.row)
+            Text(LocalizedStringKey(options.tweaks.isEmpty ? "Add tweaks" : "Add more")).style(.row)
             Spacer(minLength: 8)
         }
         .padding(.leading, 18)
@@ -380,7 +379,7 @@ struct OptionsPage: View {
             }
             .buttonStyle(Pressable())
             .transition(.opacity)
-            .accessibilityLabel("Back to the original \(what)")
+            .accessibilityLabel(L("Back to the original %@", L(what)))
         }
     }
 
@@ -391,7 +390,7 @@ struct OptionsPage: View {
 
     private var undoAll: Popup {
         Popup(
-            icon: "undo", color: Palette.steel, title: "Undo all changes?", text: "\(app.name) goes back to how it came",
+            icon: "undo", color: Palette.steel, title: "Undo all changes?", text: L("%@ goes back to how it came", app.name),
             choices: [.init(title: "Undo all", look: .danger) {
                 withAnimation(Motion.glide) {
                     InstallOptions.deleteIcon(named: options.icon)
@@ -403,7 +402,7 @@ struct OptionsPage: View {
 
     private func buttonTitle(_ startsFirst: Bool) -> String {
         let title = changed.becomesSecondApp ? "Install a second one" : isUpdate ? "Update" : app.isInstalled ? "Install again" : "Install"
-        return startsFirst ? "Start and \(title.lowercased())" : title
+        return startsFirst ? L("Start and %@", L(title.lowercased())) : title
     }
 
     /// Starts the install from the options page. With a different Bundle ID
@@ -427,15 +426,15 @@ struct OptionsPage: View {
             if !canInstall {
                 Note(icon: "warning", color: Palette.fail, text: "The Bundle ID doesn't work yet", more: "Fix it above or go back to the original")
             } else if let blocker {
-                Note(icon: "info", color: Palette.steel, text: "Freeside keeps the data in \(blocker.shownName)", more: "It backs up the old copy, replaces it and puts everything back")
+                Note(icon: "info", color: Palette.steel, text: L("Freeside keeps the data in %@", blocker.shownName), more: "It backs up the old copy, replaces it and puts everything back")
             } else if let lostTweak {
-                Note(icon: "warning", color: Palette.warn, text: "\(lostTweak) is missing", more: "Add it again or remove it from the list")
+                Note(icon: "warning", color: Palette.warn, text: L("%@ is missing", lostTweak), more: "Add it again or remove it from the list")
             } else if changed.becomesSecondApp {
-                Note(icon: "copy", color: Palette.steel, text: "\(app.shownName) is on this iPhone with another Bundle ID",
+                Note(icon: "copy", color: Palette.steel, text: L("%@ is on this iPhone with another Bundle ID", app.shownName),
                      more: "Update the one you have and keep its data, or install a second one next to it")
             } else if isUpdate, let version = app.update {
                 Note(icon: "update", color: Palette.steel,
-                     text: options.isChanged ? "Updates to version \(version) with your changes" : "Updates to version \(version)",
+                     text: options.isChanged ? L("Updates to version %@ with your changes", version) : L("Updates to version %@", version),
                      more: "Everything saved in the app stays")
             } else if changed.hasOpenChanges {
                 Note(icon: "info", color: Palette.steel, text: "Install it again and your changes show up", more: "Everything saved in the app stays")
@@ -519,7 +518,7 @@ struct OptionsPage: View {
         Task {
             // Once the page is back, or nobody sees it.
             try? await Task.sleep(for: .milliseconds(450))
-            gone = Gone(text: "\(app.shownName) has its profile", isGood: true)
+            gone = Gone(text: L("%@ has its profile", app.shownName), isGood: true)
         }
     }
 
@@ -572,9 +571,9 @@ struct OptionsPage: View {
 
     /// Stands below the switch. Never red: the app installs with any of them.
     private var currentProfile: String {
-        if let otherApp { return "Uses the App ID of \(otherApp)" }
+        if let otherApp { return L("Uses the App ID of %@", otherApp) }
         guard let current = profiles.current(for: app.bundle) else { return "No profile yet" }
-        return current.fitsAnyApp ? "Current profile fits any app" : "Current profile is for \(profile == nil ? current.name : name)"
+        return current.fitsAnyApp ? "Current profile fits any app" : L("Current profile is for %@", profile == nil ? current.name : name)
     }
 
     private var bundleField: some View {
@@ -602,7 +601,7 @@ struct OptionsPage: View {
 
     private func field(_ icon: String, _ title: String, _ text: Binding<String>, prompt: String) -> some View {
         Row(icon: icon, title: title) {
-            TextField(title, text: text, prompt: Text(prompt).foregroundStyle(Palette.faint))
+            TextField(LocalizedStringKey(title), text: text, prompt: Text(LocalizedStringKey(prompt)).foregroundStyle(Palette.faint))
                 .style(.row)
                 .multilineTextAlignment(.trailing)
                 .autocorrectionDisabled()
@@ -616,18 +615,18 @@ struct OptionsPage: View {
             Icon(icon, size: 20).foregroundStyle(Palette.quiet)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 4) {
-                    Text(title).style(.row).fixedSize(horizontal: false, vertical: true)
+                    Text(LocalizedStringKey(title)).style(.row).fixedSize(horizontal: false, vertical: true)
                     infoButton(item, isOn)
                 }
                 // The info button is higher than the words, so the line moves up to them.
                 if let line {
-                    Text(line).style(.line, lineColor).fixedSize(horizontal: false, vertical: true)
+                    Text(LocalizedStringKey(line)).style(.line, lineColor).fixedSize(horizontal: false, vertical: true)
                         .padding(.top, textSize.isAccessibilitySize ? 0 : -10).padding(.bottom, 9)
                         .contentTransition(.opacity).animation(Motion.glide, value: line)
                 }
             }
             Spacer(minLength: 0)
-            Toggle(title, isOn: isOn)
+            Toggle(LocalizedStringKey(title), isOn: isOn)
                 .labelsHidden()
                 .tint(Palette.steel)
         }
@@ -643,7 +642,7 @@ struct OptionsPage: View {
                 .contentShape(.rect)
         }
         .buttonStyle(Pressable())
-        .accessibilityLabel("About \(item.title)")
+        .accessibilityLabel(L("About %@", L(item.title)))
     }
 
     // MARK: Explanations
@@ -657,7 +656,7 @@ struct OptionsPage: View {
             icon: "id", title: "Bundle ID",
             text: "The name iOS knows an app by. Two apps with the same one can't be installed together",
             lines: lines,
-            helps: "Change it to get a second \(name) next to the one you have",
+            helps: L("Change it to get a second %@ next to the one you have", name),
             mind: "The second one starts empty and updates on its own"
         )
     }
@@ -669,13 +668,13 @@ struct OptionsPage: View {
         }
         return OptionInfo(
             icon: "verified", title: title,
-            text: profile == nil ? "Gives \(name) a profile of its own. It's optional and you set it up with your Apple ID" : "Installs \(name) with the ID its profile was made for",
+            text: profile == nil ? L("Gives %@ a profile of its own. It's optional and you set it up with your Apple ID", name) : L("Installs %@ with the ID its profile was made for", name),
             lines: [
                 .init(label: "Now", value: app.bundle),
                 .init(label: "Then", value: profileAppID, color: Palette.lightSteel)
             ],
             helps: "Turn it on if Now Playing or saved passwords don't work",
-            mind: "\(name) starts empty if you already have it under the other ID"
+            mind: L("%@ starts empty if you already have it under the other ID", name)
         )
     }
 
@@ -683,12 +682,12 @@ struct OptionsPage: View {
         let team = profileTeamID.isEmpty ? "" : "\(profileTeamID)."
         return OptionInfo(
             icon: "key", title: "Spoof App ID",
-            text: "Lets \(name) believe it still has its original ID",
+            text: L("Lets %@ believe it still has its original ID", name),
             lines: [
-                .init(label: "\(name) sees", value: team + app.bundle, color: Palette.lightSteel),
+                .init(label: L("%@ sees", name), value: team + app.bundle, color: Palette.lightSteel),
                 .init(label: "iOS sees", value: team + (options.matchesProfileAppID ? profileAppID : currentBundle))
             ],
-            helps: "Turn it on if \(name) closes or complains when you open it",
+            helps: L("Turn it on if %@ closes or complains when you open it", name),
             mind: "Only the app itself is fooled so some iOS features may still not work"
         )
     }
@@ -696,7 +695,7 @@ struct OptionsPage: View {
     private var tweakInfo: OptionInfo {
         OptionInfo(
             icon: "tweak", title: "Tweaks",
-            text: "Small add-ons that change how \(name) works. They go in when it installs",
+            text: L("Small add-ons that change how %@ works. They go in when it installs", name),
             helps: "Pick .dylib or .deb files from the Files app. The ones you used before are kept so you can add them again",
             mind: "Substrate and ElleKit aren't included so tweaks that need them won't work"
         )
@@ -705,8 +704,8 @@ struct OptionsPage: View {
     private var extensionsInfo: OptionInfo {
         OptionInfo(
             icon: "extension", title: "Remove extensions",
-            text: "Takes out widgets and share buttons and other extras that come with \(name)",
-            helps: "Turn it on if you don't use them or \(name) won't install",
+            text: L("Takes out widgets and share buttons and other extras that come with %@", name),
+            helps: L("Turn it on if you don't use them or %@ won't install", name),
             mind: "Widgets you placed on the Home Screen disappear"
         )
     }
@@ -714,7 +713,7 @@ struct OptionsPage: View {
     private var watchInfo: OptionInfo {
         OptionInfo(
             icon: "clock", title: "Remove Watch app",
-            text: "Takes out the Apple Watch part of \(name)",
+            text: L("Takes out the Apple Watch part of %@", name),
             helps: "Turn it on to save space if you don't need it on your watch"
         )
     }
@@ -722,7 +721,7 @@ struct OptionsPage: View {
     private var filesInfo: OptionInfo {
         OptionInfo(
             icon: "folder", title: "Show in Files",
-            text: "Gives \(name) a folder in the Files app under On My iPhone",
+            text: L("Gives %@ a folder in the Files app under On My iPhone", name),
             helps: "Turn it on to move files in and out or to back them up"
         )
     }
@@ -730,7 +729,7 @@ struct OptionsPage: View {
     private var olderInfo: OptionInfo {
         OptionInfo(
             icon: "older", title: "Allow older iOS",
-            text: "Lets \(name) install on iOS 15 and later",
+            text: L("Lets %@ install on iOS 15 and later", name),
             helps: "Turn it on if it says your iOS is too old",
             mind: "It may close by itself if it really needs something newer"
         )
@@ -739,7 +738,7 @@ struct OptionsPage: View {
     private var devicesInfo: OptionInfo {
         OptionInfo(
             icon: "phone", title: "Allow any device",
-            text: "Lets \(name) install even if it was made for other iPhones or iPads",
+            text: L("Lets %@ install even if it was made for other iPhones or iPads", name),
             helps: "Turn it on if it says it doesn't fit your iPhone",
             mind: "Things your iPhone doesn't have still won't work"
         )

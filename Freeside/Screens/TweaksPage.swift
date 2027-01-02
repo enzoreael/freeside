@@ -72,7 +72,7 @@ struct TweaksPage: View {
             HStack(spacing: 14) {
                 // The pictures already say that it is about apps, and a long file name needs the room.
                 Pill(title: users.isEmpty ? "Add to app" : "Add") { chosen = tweak }
-                    .accessibilityLabel("Add \(tweak) to an app")
+                    .accessibilityLabel(L("Add %@ to an app", tweak))
                 if textSize.isAccessibilitySize { pile(users, tweak) }
             }
         }
@@ -89,15 +89,15 @@ struct TweaksPage: View {
         let inside = users.filter { $0.hasInstalled(tweak) }
         if users.isEmpty { return TweakFiles.size(tweak) ?? "" }
         if inside.isEmpty { return "Waits for install" }
-        if inside.count < users.count { return "\(inside.count) of \(users.count) installed" }
-        return inside.count == 1 ? "In \(inside[0].shownName)" : "In \(inside.count) apps"
+        if inside.count < users.count { return L("%lld of %lld installed", inside.count, users.count) }
+        return inside.count == 1 ? L("In %@", inside[0].shownName) : L("In %lld apps", inside.count)
     }
 
     private func delete(_ tweak: String) {
         guard let restore = TweakFiles.delete(tweak) else { return }
         withAnimation(Motion.glide) {
             tweaks = TweakFiles.all
-            gone = Gone(text: "\(tweak) is deleted") {
+            gone = Gone(text: L("%@ is deleted", tweak)) {
                 restore()
                 tweaks = TweakFiles.all
             }
@@ -115,7 +115,7 @@ struct TweaksPage: View {
             problem = .unreadable
         }
         withAnimation(Motion.glide) { tweaks = TweakFiles.all }
-        if !added.isEmpty { gone = Gone(text: added.count == 1 ? "\(added[0]) is saved" : "\(added.count) tweaks are saved", isGood: true) }
+        if !added.isEmpty { gone = Gone(text: added.count == 1 ? L("%@ is saved", added[0]) : L("%lld tweaks are saved", added.count), isGood: true) }
         guard let problem else { return }
         // Waits until the picker has gone, or the pop-up would not open.
         Task {
@@ -143,7 +143,7 @@ private struct TweakTargets: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             if !all.isEmpty {
-                Text("Pick the app that gets \(tweak)").style(.line, Palette.quiet)
+                Text(L("Pick the app that gets %@", tweak)).style(.line, Palette.quiet)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 18)
                 if all.count > 7 { SearchBar(prompt: "Search your apps", text: $search) }

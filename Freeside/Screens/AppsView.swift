@@ -72,14 +72,14 @@ struct AppsView: View {
         VStack(alignment: .leading, spacing: 16) {
             if canSearch { SearchBar(prompt: "Search your apps", text: $search) }
             Picker("Show", selection: Bindable(library).shelf) {
-                ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue) }
+                ForEach(Shelf.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)) }
             }
             .pickerStyle(.segmented)
             .controlSize(.large)
 
             if shelf == .updates, apps.count > 1, search.isEmpty {
                 HStack {
-                    Text("\(apps.count) updates").style(.label, Palette.quiet)
+                    Text(L("%lld updates", apps.count)).style(.label, Palette.quiet)
                     Spacer()
                     Pill(title: "Update all", loud: true) { show(.updateAll) }
                 }
@@ -118,13 +118,13 @@ struct AppsView: View {
                     if canFilter {
                         Menu {
                             Picker("Filter", selection: $filter.animation(Motion.glide)) {
-                                ForEach(Filter.allCases, id: \.self) { Label($0.rawValue, image: "Icons/\($0.icon)") }
+                                ForEach(Filter.allCases, id: \.self) { Label(LocalizedStringKey($0.rawValue), image: "Icons/\($0.icon)") }
                             }
                         } label: {
                             Icon("filter").foregroundStyle(filter == .start ? Palette.ink : Palette.steel)
                         }
                         .accessibilityLabel("Filter")
-                        .accessibilityValue(filter.rawValue)
+                        .accessibilityValue(LocalizedStringKey(filter.rawValue))
                     }
                     if !library.installed.isEmpty {
                         Button { show(.refreshAll) } label: { Icon("refresh") }.accessibilityLabel("Refresh all")
@@ -150,7 +150,7 @@ struct AppsView: View {
                 log.add("Uninstalled \(app.shownName)")
             } else {
                 log.add("Couldn't uninstall \(app.shownName)", .error)
-                popup = .problem("Couldn't uninstall \(app.shownName)", Problem.accessFailed.text)
+                popup = .problem(L("Couldn't uninstall %@", app.shownName), Problem.accessFailed.text)
             }
         }
     }
@@ -171,7 +171,7 @@ struct AppsView: View {
         Button { UIPasteboard.general.string = app.shownBundle } label: { Label("Copy Bundle ID", image: "Icons/copy") }
         if !app.isFreeside {
             Button(role: .destructive) { askToRemove(app) } label: {
-                Label(app.isInstalled ? "Uninstall" : "Delete from library", image: "Icons/trash")
+                Label(LocalizedStringKey(app.isInstalled ? "Uninstall" : "Delete from library"), image: "Icons/trash")
             }
         }
     }
@@ -228,7 +228,7 @@ struct AppsView: View {
                         Text(app.shownName).style(.row).fontWeight(.medium).lineLimit(1)
                         AppNotes(app: app, showsBundle: app.update == nil)
                         if app.isInstalled, let update = app.update {
-                            Text("Version \(update) is out").style(.line, Palette.good).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(L("Version %@ is out", update)).style(.line, Palette.good).lineLimit(1).minimumScaleFactor(0.7)
                         }
                     }
                     Spacer(minLength: 0)

@@ -65,26 +65,26 @@ struct InstallOptions: Hashable, Codable {
             !icon.isEmpty, removesExtensions, removesWatchApps, sharesFiles,
             allowsOlder, removesSupportedDevices, matchesProfileAppID, spoofsAppID
         ].count { $0 } + tweaks.count
-        return changes == 0 ? "Unchanged" : changes == 1 ? "1 change" : "\(changes) changes"
+        return changes == 0 ? L("Unchanged") : changes == 1 ? L("1 change") : L("%lld changes", changes)
     }
 
     /// Names of the options that differ from a plain install, for update and
     /// install messages.
     var settingNames: [String] {
         var names: [String] = []
-        if !name.isEmpty { names.append("Name") }
-        if !bundle.isEmpty { names.append("Bundle ID") }
-        if !version.isEmpty { names.append("Version") }
-        if !icon.isEmpty { names.append("Custom icon") }
-        if matchesProfileAppID { names.append("Use profile App ID") }
-        if !profileAppID.isEmpty { names.append("Another App ID") }
-        if spoofsAppID { names.append("Spoof App ID") }
-        if removesExtensions { names.append("Remove extensions") }
-        if removesWatchApps { names.append("Remove Watch app") }
-        if sharesFiles { names.append("Show in Files") }
-        if allowsOlder { names.append("Allow older iOS") }
-        if removesSupportedDevices { names.append("Allow any device") }
-        if !tweaks.isEmpty { names.append(tweaks.count == 1 ? "1 tweak" : "\(tweaks.count) tweaks") }
+        if !name.isEmpty { names.append(L("Name")) }
+        if !bundle.isEmpty { names.append(L("Bundle ID")) }
+        if !version.isEmpty { names.append(L("Version")) }
+        if !icon.isEmpty { names.append(L("Custom icon")) }
+        if matchesProfileAppID { names.append(L("Use profile App ID")) }
+        if !profileAppID.isEmpty { names.append(L("Another App ID")) }
+        if spoofsAppID { names.append(L("Spoof App ID")) }
+        if removesExtensions { names.append(L("Remove extensions")) }
+        if removesWatchApps { names.append(L("Remove Watch app")) }
+        if sharesFiles { names.append(L("Show in Files")) }
+        if allowsOlder { names.append(L("Allow older iOS")) }
+        if removesSupportedDevices { names.append(L("Allow any device")) }
+        if !tweaks.isEmpty { names.append(tweaks.count == 1 ? L("1 tweak") : L("%lld tweaks", tweaks.count)) }
         return names
     }
 
@@ -374,18 +374,18 @@ extension AppItem {
     /// already installed on the phone.
     func installEffect(against existing: AppItem) -> String {
         let name = existing.shownName
-        let from = existing.version.isEmpty ? "the installed version" : existing.version
-        let to = shownVersion.isEmpty ? "this IPA" : shownVersion
+        let from = existing.version.isEmpty ? L("the installed version") : existing.version
+        let to = shownVersion.isEmpty ? L("this IPA") : shownVersion
         if AppLibrary.isNewer(shownVersion, than: existing.version) {
             if existing.freesideInstalled {
-                return "Installing will update \(name) from \(from) to \(to) and keep its data."
+                return L("Installing will update %@ from %@ to %@ and keep its data.", name, from, to)
             }
-            return "This Bundle ID is already installed as \(name). Freeside will update it from \(from) to \(to) in its place and keep its data."
+            return L("This Bundle ID is already installed as %@. Freeside will update it from %@ to %@ in its place and keep its data.", name, from, to)
         }
         if existing.freesideInstalled {
-            return "This matches \(name) already installed on this iPhone. Installing will replace version \(from) with \(to)."
+            return L("This matches %@ already installed on this iPhone. Installing will replace version %@ with %@.", name, from, to)
         }
-        return "This Bundle ID is already installed as \(name). Freeside will replace it with \(to) in its place and keep its data."
+        return L("This Bundle ID is already installed as %@. Freeside will replace it with %@ in its place and keep its data.", name, to)
     }
 }
 
@@ -415,9 +415,9 @@ enum Job: String, Hashable, Codable {
 
     var doing: String {
         switch self {
-        case .install: "Installing"
-        case .update: "Updating"
-        case .refresh: "Refreshing"
+        case .install: L("Installing")
+        case .update: L("Updating")
+        case .refresh: L("Refreshing")
         }
     }
 }

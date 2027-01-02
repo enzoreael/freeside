@@ -142,7 +142,7 @@ struct AppPage: View {
             icon: "trash",
             color: isCache ? Palette.warn : Palette.fail,
             picture: (app.shownArt, app.shownName),
-            title: isCache ? "Clear cache of \(app.shownName)?" : "Clear all data of \(app.shownName)?",
+            title: isCache ? L("Clear cache of %@?", app.shownName) : L("Clear all data of %@?", app.shownName),
             text: isCache ? "The app is closed first. Cached images and temporary files are downloaded again when needed. Logins and saved data stay"
                           : "The app is closed first. Everything the app saved is removed: files, images, settings, cache and login. The app stays installed",
             detail: app.shownBundle,
@@ -167,18 +167,18 @@ struct AppPage: View {
             let resolved = await AppFiles.resolve(bundleID: bundle)
             guard let container = resolved else {
                 log.add("Couldn't find the data folder of \(name)", .error)
-                popup = .problem("Couldn't clear \(isCache ? "cache" : "data")", "The app's data folder was not found")
+                popup = .problem(L("Couldn't clear %@", isCache ? L("cache") : L("data")), "The app's data folder was not found")
                 return
             }
             let result = await AppFiles.clear(mode, in: container, bundleID: bundle, appPath: appPath,
                                               teamID: teamID, signedAppID: signedAppID)
             if result.ok {
                 log.add("Cleared \(isCache ? "cache" : "data") of \(name)")
-                gone = Gone(text: "\(AppFiles.sizeText(result.freed)) cleared", isGood: true)
+                gone = Gone(text: L("%@ cleared", AppFiles.sizeText(result.freed)), isGood: true)
             } else {
                 let message = result.firstError ?? (result.containerFound ? "Some files could not be removed" : "The app data folder is not there")
                 log.add("Couldn't clear \(isCache ? "cache" : "data") of \(name): \(message)", .error)
-                popup = .problem("Couldn't clear \(isCache ? "cache" : "data")", message)
+                popup = .problem(L("Couldn't clear %@", isCache ? L("cache") : L("data")), message)
             }
         }
     }
@@ -237,9 +237,9 @@ struct AppPage: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if let update = app.update, isUpdate {
                         HStack {
-                            Text("Version \(update)").style(.row).fontWeight(.medium)
+                            Text(L("Version %@", update)).style(.row).fontWeight(.medium)
                             Spacer()
-                            Text("You have \(app.version)").style(.line, Palette.quiet)
+                            Text(L("You have %@", app.version)).style(.line, Palette.quiet)
                         }
                     }
                     if !text.isEmpty { LongText(text: text) }
@@ -369,7 +369,7 @@ struct AppPage: View {
         NavigationLink { OptionsPage(app: app, options: options) } label: {
             HStack(spacing: 8) {
                 Icon("options", size: 20)
-                Text(isSaved ? "Install options" : "Options").font(.body.weight(.semibold))
+                Text(LocalizedStringKey(isSaved ? "Install options" : "Options")).font(.body.weight(.semibold))
                 if app.options.isChanged, !app.isInstalled { Text(app.options.summary).style(.line, Palette.quiet) }
             }
             .foregroundStyle(Palette.ink)
@@ -428,7 +428,7 @@ struct AppPage: View {
             } else {
                 log.add("Couldn't uninstall \(gone.shownName)", .error)
                 popup = .problem(
-                    "Couldn't uninstall \(gone.shownName)",
+                    L("Couldn't uninstall %@", gone.shownName),
                     device.hasDeviceAccess ? Problem.accessFailed.text : Problem.accessStopped.text
                 )
             }
@@ -460,10 +460,10 @@ struct AppPage: View {
     /// IDs are long and worth having, so holding the row copies them.
     @ViewBuilder
     private func fact(_ icon: String, _ label: String, _ value: String, color: Color = Palette.quiet, copies: Bool = false) -> some View {
-        let row = Row(icon: icon, title: label) { Text(value).style(.line, color).lineLimit(1).truncationMode(.middle) }
+        let row = Row(icon: icon, title: label) { Text(LocalizedStringKey(value)).style(.line, color).lineLimit(1).truncationMode(.middle) }
             .accessibilityElement(children: .combine)
         if copies {
-            row.contextMenu { Button("Copy \(label)") { UIPasteboard.general.string = value } }
+            row.contextMenu { Button(L("Copy %@", label)) { UIPasteboard.general.string = value } }
         } else {
             row
         }

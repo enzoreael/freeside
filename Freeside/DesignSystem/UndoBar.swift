@@ -28,7 +28,7 @@ private struct UndoBar: ViewModifier {
                     HStack(spacing: 14) {
                         HStack(spacing: 8) {
                             if gone.isGood { Icon("check", size: 18).foregroundStyle(Palette.good) }
-                            Text(gone.text).style(.line).lineLimit(2)
+                            Text(LocalizedStringKey(gone.text)).style(.line).lineLimit(2)
                         }
                         if let action = gone.action {
                             Button {
@@ -37,7 +37,7 @@ private struct UndoBar: ViewModifier {
                                     forget()
                                 }
                             } label: {
-                                Text(gone.button).font(TextStyle.line.font.weight(.semibold)).foregroundStyle(Palette.lightSteel)
+                                Text(LocalizedStringKey(gone.button)).font(TextStyle.line.font.weight(.semibold)).foregroundStyle(Palette.lightSteel)
                                     .frame(minHeight: 44)
                                     .contentShape(.rect)
                             }
@@ -58,7 +58,7 @@ private struct UndoBar: ViewModifier {
             .sensoryFeedback(.success, trigger: gone?.id) { _, new in new != nil && gone?.isGood == true }
             .task(id: gone?.id) {
                 guard let gone else { return }
-                AccessibilityNotification.Announcement(gone.action == nil ? gone.text : "\(gone.text). \(gone.button)").post()
+                AccessibilityNotification.Announcement(gone.action == nil ? L(gone.text) : "\(L(gone.text)). \(L(gone.button))").post()
                 try? await Task.sleep(for: .seconds(isSpoken ? 15 : 6))
                 if !Task.isCancelled { withAnimation(Motion.glide) { forget() } }
             }

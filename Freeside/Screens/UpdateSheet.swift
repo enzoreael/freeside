@@ -9,7 +9,7 @@ struct UpdateSheet: View {
     var body: some View {
         FittedSheet {
             VStack(spacing: 24) {
-                SheetHeader(picture: .app(art: "asset:freeside", name: "Freeside"), title: "Freeside \(updates.latestVersion) is out",
+                SheetHeader(picture: .app(art: "asset:freeside", name: "Freeside"), title: L("Freeside %@ is out", updates.latestVersion),
                             text: "Get the newest one from GitHub")
                 VersionChange(old: updates.currentVersion, new: updates.latestVersion)
                 VStack(spacing: 8) {

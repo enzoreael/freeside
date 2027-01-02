@@ -27,11 +27,11 @@ struct AccessRun: View {
             weakStep: 2,
             running: "Preparing your iPhone",
             line: "This can take a few minutes",
-            hint: waiting.map { "\($0) right after that" },
+            hint: waiting.map { L("%@ right after that", $0) },
             done: "Your iPhone is ready",
             doneLine: "This lasts until you restart it",
             failed: "Device access couldn't start",
-            next: waiting.map { "\($0) now" },
+            next: waiting.map { L("%@ now", $0) },
             operation: { progress in
                 try await device.verify(progress: progress)
             }
