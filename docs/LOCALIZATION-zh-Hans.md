@@ -37,3 +37,5 @@
 
 支持范围与原版相同：A12 及以上 iPhone，iOS 27.0.1–27.2.1。
 超出该 iOS 范围时设备访问引擎无法工作，请先确认系统版本再安装。
+
+> 构建状态：汉化源码在 `zh-hans` 分支，推送后由 GitHub Actions 在 macOS 上编译未签名 IPA 并发布到 Releases。
