@@ -189,8 +189,8 @@ struct OptionsPage: View {
         .padding(.top, 8)
         .page("Install options")
         .scrollDismissesKeyboard(.interactively)
-        .fileImporter(isPresented: $isPicking, allowedContentTypes: wanted == .icon ? [.image] : TweakFiles.types,
-                      allowsMultipleSelection: wanted == .tweak) { result in
+        .documentImporter(isPresented: $isPicking, allowedContentTypes: wanted == .icon ? [.image] : TweakFiles.types,
+                          allowsMultipleSelection: wanted == .tweak) { result in
             switch wanted {
             case .tweak: addTweaks(result)
             case .icon: addIcon(result)
@@ -304,6 +304,7 @@ struct OptionsPage: View {
             report(.picture)
         case .success(let urls):
             guard let url = urls.first else { return }
+            defer { AppLibrary.removeIfTemporary(url) }
             guard let name = InstallOptions.saveIcon(from: url) else {
                 report(.picture)
                 return
@@ -328,6 +329,7 @@ struct OptionsPage: View {
         var problem: FileProblem?
         var added: [String] = []
         for url in urls {
+            defer { AppLibrary.removeIfTemporary(url) }
             do throws(TweakFiles.Problem) {
                 let name = try TweakFiles.add(url)
                 if use(name) { added.append(name) }

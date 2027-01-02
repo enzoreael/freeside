@@ -685,6 +685,148 @@ final class AppLibrary {
         guard let data = defaults.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
     }
+
+    /// Cleans orphaned `.importing_*` staging files and stale `Inbox` / `tmp/*-Inbox` copies older than 1 hour.
+    static func cleanupStaleInboxArtifacts() {
+        let fm = FileManager.default
+        let docs = URL.documentsDirectory
+        if let docEntries = try? fm.contentsOfDirectory(at: docs, includingPropertiesForKeys: nil) {
+            for entry in docEntries where entry.lastPathComponent.hasPrefix(".importing_") {
+                try? fm.removeItem(at: entry)
+            }
+        }
+        let oneHourAgo = Date().addingTimeInterval(-60 * 60)
+        let inbox = docs.appending(path: "Inbox")
+        if let inboxItems = try? fm.contentsOfDirectory(at: inbox, includingPropertiesForKeys: [.contentModificationDateKey]) {
+            for item in inboxItems {
+                if let date = try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                   date < oneHourAgo {
+                    try? fm.removeItem(at: item)
+                }
+            }
+            if (try? fm.contentsOfDirectory(atPath: inbox.path))?.isEmpty == true {
+                try? fm.removeItem(at: inbox)
+            }
+        }
+        let tmp = URL.temporaryDirectory
+        if let tmpEntries = try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: [.contentModificationDateKey]) {
+            for entry in tmpEntries where entry.lastPathComponent.hasSuffix("-Inbox") {
+                if let date = try? entry.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                   date < oneHourAgo {
+                    try? fm.removeItem(at: entry)
+                }
+            }
+        }
+    }
+
+    /// Removes a temporary copy created by UIKit's `asCopy` picker once its bytes have been consumed.
+    nonisolated static func removeIfTemporary(_ url: URL) {
+        let tmpPath = URL.temporaryDirectory.standardizedFileURL.path
+        let target = url.standardizedFileURL.path
+        guard target.hasPrefix(tmpPath + "/") else { return }
+        try? FileManager.default.removeItem(atPath: target)
+    }
+
+    /// Imports an `.ipa` from a file picker or share sheet into `Documents/`, validating it before replacing any existing copy.
+    nonisolated static func importIPA(from url: URL, accessed: Bool) async throws -> URL {
+        try await Task.detached(priority: .userInitiated) {
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+            let fm = FileManager.default
+            guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first else {
+                throw IPAImportError.copyFailed("Documents directory unavailable")
+            }
+            let docsPath = docs.standardizedFileURL.path
+            let inboxPath = docs.appendingPathComponent("Inbox", isDirectory: true).standardizedFileURL.path
+            let tmpPath = URL.temporaryDirectory.standardizedFileURL.path
+            let srcPath = url.standardizedFileURL.path
+            let isOwnedInbox = srcPath.hasPrefix(tmpPath + "/") || srcPath.hasPrefix(inboxPath + "/")
+            defer {
+                if isOwnedInbox && fm.fileExists(atPath: srcPath) {
+                    try? fm.removeItem(atPath: srcPath)
+                }
+            }
+
+            let isAlreadyInDocs = srcPath.hasPrefix(docsPath + "/") && !srcPath.hasPrefix(inboxPath + "/")
+            var name = url.lastPathComponent
+            if name.lowercased().hasSuffix(".ipa.zip") {
+                name = String(name.dropLast(4))
+            } else if name.lowercased().hasSuffix(".zip") {
+                name = String(name.dropLast(4)) + ".ipa"
+            } else if !name.lowercased().hasSuffix(".ipa") {
+                name += ".ipa"
+            }
+            name = name
+                .replacingOccurrences(of: "/", with: "_")
+                .replacingOccurrences(of: ":", with: "_")
+            if name.isEmpty || name == ".ipa" {
+                name = "Imported-\(UUID().uuidString.prefix(8)).ipa"
+            }
+            let dest = docs.appendingPathComponent(name)
+            if isAlreadyInDocs && srcPath == dest.standardizedFileURL.path {
+                guard DeviceService.isValidIPAFile(srcPath) else {
+                    throw IPAImportError.notAnIPA
+                }
+                return dest
+            }
+
+            let staging = docs.appendingPathComponent(".importing_\(UUID().uuidString).part")
+            defer { try? fm.removeItem(at: staging) }
+
+            if isOwnedInbox {
+                do {
+                    try fm.moveItem(at: url, to: staging)
+                } catch {
+                    do {
+                        try fm.copyItem(at: url, to: staging)
+                    } catch {
+                        throw IPAImportError.copyFailed(error.localizedDescription)
+                    }
+                }
+            } else {
+                var coordError: NSError?
+                var transferError: Error?
+                NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordError) { readURL in
+                    do {
+                        try fm.copyItem(at: readURL, to: staging)
+                    } catch {
+                        transferError = error
+                    }
+                }
+                if let error = coordError ?? transferError {
+                    throw IPAImportError.copyFailed(error.localizedDescription)
+                }
+            }
+
+            guard DeviceService.isValidIPAFile(staging.path) else {
+                throw IPAImportError.notAnIPA
+            }
+            do {
+                if fm.fileExists(atPath: dest.path) {
+                    try fm.removeItem(at: dest)
+                }
+                try fm.moveItem(at: staging, to: dest)
+            } catch {
+                throw IPAImportError.copyFailed(error.localizedDescription)
+            }
+            syncFileToDisk(dest)
+            return dest
+        }.value
+    }
+}
+
+
+nonisolated enum IPAImportError: LocalizedError {
+    case unreadable
+    case notAnIPA
+    case copyFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unreadable: "Save it to your iPhone in the Files app and pick it again"
+        case .notAnIPA: "That file is not a valid IPA package"
+        case .copyFailed(let detail): "Couldn't copy that file (\(detail))"
+        }
+    }
 }
 
 

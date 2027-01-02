@@ -73,6 +73,7 @@ struct RootView: View {
     @State private var tab: AppTab = .start
     @State private var sheet: Sheet?
     @State private var startupSigningProblem: SigningProblem?
+    @State private var sharePopup: Popup?
     @State private var didStart = false
 
     var body: some View {
@@ -122,6 +123,7 @@ struct RootView: View {
         }
         .tint(Palette.ink)
         .preferredColorScheme(.dark)
+        .popup($sharePopup)
         .onOpenURL { url in
             handle(url)
         }
@@ -150,6 +152,7 @@ struct RootView: View {
             didStart = true
             // Apple's developer portal needs the UDID to put this iPhone in a profile.
             DeviceIdentity.known = { DeviceService.deviceUDID }
+            AppLibrary.cleanupStaleInboxArtifacts()
             await library.reload()
             await library.repairMissingIcons()
             #if DEBUG
@@ -190,7 +193,7 @@ struct RootView: View {
         }
     }
 
-    /// Handles certificate callbacks from SideStore / AltStore and IPAs shared from Files.
+    /// Handles certificate callbacks from SideStore / AltStore and IPAs shared from Files or other apps.
     private func handle(_ url: URL) {
         if SigningIdentityImport.isCallback(url) {
             if let problem = SigningIdentityImport.handleCallback(url) {
@@ -202,39 +205,45 @@ struct RootView: View {
             }
             return
         }
-        if url.isFileURL, url.pathExtension.lowercased() == "ipa" {
-            Task { await acceptSharedIPA(url) }
+        guard url.isFileURL else {
+            log.add("Ignored non-file URL (scheme=\(url.scheme ?? "none"))", .debug)
+            return
         }
+        let ext = url.pathExtension.lowercased()
+        log.add("Received shared file: \(url.lastPathComponent) (.\(ext.isEmpty ? "none" : ext))")
+        let accessed = url.startAccessingSecurityScopedResource()
+        guard ext == "ipa" || ext == "zip" || ext.isEmpty else {
+            if accessed { url.stopAccessingSecurityScopedResource() }
+            log.add("Unsupported shared file: \(url.lastPathComponent)", .error)
+            sharePopup = .problem("That file isn't supported", "Share an .ipa file with Freeside")
+            return
+        }
+        Task { await acceptSharedIPA(url, ext: ext, accessed: accessed) }
     }
 
     /// Receives an .ipa shared from Files or another app via the share sheet.
-    private func acceptSharedIPA(_ url: URL) async {
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-        let fm = FileManager.default
-        guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-        var name = url.lastPathComponent
-        if !name.lowercased().hasSuffix(".ipa") { name += ".ipa" }
-        name = name
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: ":", with: "_")
-        let dest = docs.appendingPathComponent(name)
-        if url.standardizedFileURL.path != dest.standardizedFileURL.path {
-            do {
-                if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
-                try fm.copyItem(at: url, to: dest)
-                syncFileToDisk(dest)
-            } catch {
-                log.add("Couldn't copy the shared IPA", .error)
-                return
+    private func acceptSharedIPA(_ url: URL, ext: String, accessed: Bool) async {
+        do {
+            let dest = try await AppLibrary.importIPA(from: url, accessed: accessed)
+            let item = await InstallSheet.ipaItem(
+                path: dest.path,
+                fallbackName: dest.deletingPathExtension().lastPathComponent
+            )
+            if ext != "ipa" && item.bundle.isEmpty {
+                try? FileManager.default.removeItem(at: dest)
+                throw IPAImportError.notAnIPA
             }
+            let added = library.add(item)
+            log.add("Accepted shared IPA: \(added.shownName)")
+            if sheet != nil {
+                sheet = nil
+                try? await Task.sleep(for: .milliseconds(350))
+            }
+            sheet = .shared(added)
+        } catch {
+            log.add("Couldn't accept shared IPA: \(error.localizedDescription)", .error)
+            sharePopup = .problem("That IPA couldn't be opened", error.localizedDescription)
         }
-        let item = await InstallSheet.ipaItem(
-            path: dest.path,
-            fallbackName: dest.deletingPathExtension().lastPathComponent
-        )
-        let added = library.add(item)
-        sheet = .shared(added)
     }
 }
 

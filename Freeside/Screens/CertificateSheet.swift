@@ -200,7 +200,7 @@ struct CertificateSheet: View {
                 QuietButton(title: "Cancel") { dismiss() }
             }
         }
-        .fileImporter(isPresented: $isPicking, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
+        .documentImporter(isPresented: $isPicking, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
             switch result {
             case .success(let places): take(places)
             case .failure: problem = .unreadable
@@ -211,6 +211,7 @@ struct CertificateSheet: View {
     private func take(_ places: [URL]) {
         problem = nil
         for place in places {
+            defer { AppLibrary.removeIfTemporary(place) }
             let isOpen = place.startAccessingSecurityScopedResource()
             defer { if isOpen { place.stopAccessingSecurityScopedResource() } }
             guard let data = try? Data(contentsOf: place) else { return problem = .unreadable }
