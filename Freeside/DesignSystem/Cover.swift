@@ -151,7 +151,7 @@ struct CoverPage<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        ScrollView {
+        ScrollView(.vertical, showsIndicators: false) {
             content
                 .padding(.horizontal, Metrics.margin)
                 .padding(.top, 12)
@@ -160,10 +160,13 @@ struct CoverPage<Content: View>: View {
                     Cover(art: art).frame(height: 236)
                         .padding(.top, -116)
                         .visualEffect { band, space in
-                            let offset = space.frame(in: .scrollView).minY
+                            let offset: CGFloat = space.frame(in: .scrollView).minY
+                            let span: CGFloat = max(space.size.height, 1)
+                            let stretch: CGFloat = 1 + max(0, offset) / span
+                            let fade: CGFloat = 1 + min(0, offset) / coverFade
                             return band
-                                .scaleEffect(y: 1 + max(0, offset) / max(space.size.height, 1), anchor: .bottom)
-                                .opacity(1 + min(0, offset) / coverFade)
+                                .scaleEffect(y: stretch, anchor: .bottom)
+                                .opacity(Double(fade))
                         }
                 }
         }
