@@ -185,7 +185,7 @@ Open an app page and choose **Install options** to change what gets installed. O
 | --- | --- |
 | **iPhone** | arm64e iPhone with A12 Bionic or later |
 | **iOS** | 27.0.1 – 27.2.1 |
-| **Verified on** | iPhone 13 Pro (`iPhone14,2`) running iOS 27.0.1 (`24A446`) |
+| **Verified on** | iPhone 13 Pro (`iPhone14,2`) running iOS 27.0.1 (`24A446`); iPhone 15 Pro (`iPhone16,1`) running iOS 27.2.1 (`24B156`) |
 | **Device requirements** | Developer Mode enabled; phone unlocked while starting Device Access and installing |
 
 Freeside stays on your current iOS version. Do not update beyond the supported range; the engine's slide-leak trigger is fixed in later releases.
@@ -195,7 +195,7 @@ Freeside stays on your current iOS version. Do not update beyond the supported r
 - The kernel engine validates a signed per-device, per-iOS-build offset profile and fails closed with a readable message for unknown or incomplete combinations.
 - The bundled offline fallback profile (`Freeside/Engine/Resources/offset_profile_fallback.json`) covers **iPhone14,2 on iOS 27.0.1 build 24A446** only.
 - Other supported device and build combinations download a signed offset profile from the lara-f2 profile service on first use (an internet connection is needed once, then the verified profile is cached).
-- Freeside-specific system patches (AMFI entitlement gate, free-profile tracker bypass, installd SPI redirection and profile expiry) currently target **iOS 27.0.1 build 24A446**. The UI accepts 27.0.1 – 27.2.1, and remote signed profiles can cover more device/build combinations, but builds other than 24A446 should be treated as experimental until the Freeside patches are updated for them.
+- Freeside-specific system patches (AMFI entitlement gate, free-profile tracker bypass, installd SPI redirection and profile expiry) currently target **iOS 27.0.1 build 24A446** and **iOS 27.2.1 build 24B156**. The UI accepts 27.0.1 – 27.2.1, and remote signed profiles can cover more device/build combinations, but builds other than those two should be treated as experimental until the Freeside patches are updated for them.
 - If `Start Device Access` reports the iPhone or iOS version is not supported yet, there is no usable profile for that combination.
 
 ## How to use Freeside
@@ -471,7 +471,7 @@ ends and reuse the safe parts.
 - Freeside relies on a kernel memory R/W engine and private iOS frameworks. It can crash or panic the kernel, especially if interrupted at the wrong moment. Use it on a device you can restore and keep a backup.
 - Kernel patches live only in memory for the current boot. There is no persistent jailbreak; the app applies them again each time you tap **Start Device Access**.
 - `Panic` intentionally crashes the kernel.
-- Freeside-specific system patches currently target iOS 27.0.1 build `24A446`. Other iOS builds in the 27.0.1 – 27.2.1 range depend on signed engine profiles and may need updated Freeside patches.
+- Freeside-specific system patches currently target iOS 27.0.1 build `24A446` and iOS 27.2.1 build `24B156`. Other iOS builds in the 27.0.1 – 27.2.1 range depend on signed engine profiles and may need updated Freeside patches.
 - Installing modified apps is your responsibility. Respect app licenses and terms of service, and only install apps you own or are allowed to use.
 - Removing extensions, the Watch app or device restrictions can break app features.
 - Freeside does not bundle a tweak injection runtime such as Substrate or ElleKit; only `.dylib` files extracted from `.deb` packages and `.dylib` files you choose are injected.

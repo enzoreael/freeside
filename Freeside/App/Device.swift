@@ -115,22 +115,28 @@ final class Device {
     /// uninstalling and downloading apps.
     var hasDeviceAccess: Bool { verification == .ready }
 
-    static let supportedRange = "iOS 27.0.1 to 27.2.1"
+    static let supportedRange = "iOS 27.0 to 27.2.1"
 
     var currentOSVersion: String {
         if let mockOSVersion { return mockOSVersion }
         return UIDevice.current.systemVersion
     }
 
+    /// The kernel build the running phone reports (for example 24A437).
+    var currentBuild: String { String(cString: lara_profile_current_build()) }
+
     /// The name the design screens use.
     var osVersion: String { currentOSVersion }
 
-    var isOSVersionSupported: Bool { Self.isSupported(version: currentOSVersion) }
+    var isOSVersionSupported: Bool { Self.isSupported(version: currentOSVersion, build: currentBuild) }
 
-    static func isSupported(version: String) -> Bool {
+    /// 27.0 is only usable on 24A437, the build the 27.0 patch addresses were derived for.
+    static func isSupported(version: String, build: String = String(cString: lara_profile_current_build())) -> Bool {
         let parts = version.split(separator: ".").compactMap { Int($0.prefix(while: \.isNumber)) }
         let current = (parts.count > 0 ? parts[0] : 0, parts.count > 1 ? parts[1] : 0, parts.count > 2 ? parts[2] : 0)
-        return current >= (27, 0, 1) && current <= (27, 2, 1)
+        guard current >= (27, 0, 0) && current <= (27, 2, 1) else { return false }
+        if current >= (27, 0, 1) { return true }
+        return build == "24A437"
     }
 
     var verificationTitle: String {
