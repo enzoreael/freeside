@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 // MARK: - Icons
 
@@ -825,6 +827,101 @@ struct ShortList<Item: Identifiable, Line: View>: View {
                 Color.black
                 edge(isLong ? below : 0).scaleEffect(y: -1).frame(height: fade)
             }
+        }
+    }
+}
+
+// MARK: - Document Picker
+
+/// UIKit-backed document picker (`asCopy: true`) replacing SwiftUI `.fileImporter`,
+/// which can fail silently or lose file access inside nested sheets on iOS 27.
+private struct DocumentPicker: UIViewControllerRepresentable {
+    let contentTypes: [UTType]
+    let allowsMultipleSelection: Bool
+    let onPick: ([URL]) -> Void
+    let onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPick: onPick, onCancel: onCancel)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let controller = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: true)
+        controller.allowsMultipleSelection = allowsMultipleSelection
+        controller.delegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {
+        context.coordinator.onPick = onPick
+        context.coordinator.onCancel = onCancel
+    }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        var onPick: ([URL]) -> Void
+        var onCancel: () -> Void
+
+        init(onPick: @escaping ([URL]) -> Void, onCancel: @escaping () -> Void) {
+            self.onPick = onPick
+            self.onCancel = onCancel
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            onPick(urls)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onCancel()
+        }
+    }
+}
+
+extension View {
+    /// Presents a UIKit document picker returning one copied local URL, matching `.fileImporter`'s single-file signature.
+    func documentImporter(
+        isPresented: Binding<Bool>,
+        allowedContentTypes: [UTType],
+        onCompletion: @escaping (Result<URL, Error>) -> Void
+    ) -> some View {
+        documentImporter(
+            isPresented: isPresented,
+            allowedContentTypes: allowedContentTypes,
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let first = urls.first else { return }
+                onCompletion(.success(first))
+            case .failure(let error):
+                onCompletion(.failure(error))
+            }
+        }
+    }
+
+    /// Presents a UIKit document picker returning copied local URLs, matching `.fileImporter`'s multi-file signature.
+    func documentImporter(
+        isPresented: Binding<Bool>,
+        allowedContentTypes: [UTType],
+        allowsMultipleSelection: Bool,
+        onCompletion: @escaping (Result<[URL], Error>) -> Void
+    ) -> some View {
+        background {
+            Color.clear
+                .sheet(isPresented: isPresented) {
+                    DocumentPicker(
+                        contentTypes: allowedContentTypes,
+                        allowsMultipleSelection: allowsMultipleSelection,
+                        onPick: { urls in
+                            isPresented.wrappedValue = false
+                            guard !urls.isEmpty else { return }
+                            onCompletion(.success(urls))
+                        },
+                        onCancel: {
+                            isPresented.wrappedValue = false
+                        }
+                    )
+                    .ignoresSafeArea()
+                }
         }
     }
 }

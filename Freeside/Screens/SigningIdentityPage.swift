@@ -315,7 +315,7 @@ struct SigningIdentityPage: View {
             status = SigningIdentityStatus.current()
             profiles = SigningProfileCatalog.profiles
         }
-        .fileImporter(isPresented: $isPicking, allowedContentTypes: [.data]) { result in
+        .documentImporter(isPresented: $isPicking, allowedContentTypes: [.data]) { result in
             handleProfile(result)
         }
         .popup($popup)
@@ -392,6 +392,7 @@ struct SigningIdentityPage: View {
         case .failure:
             report(.unreadable)
         case .success(let url):
+            defer { AppLibrary.removeIfTemporary(url) }
             let ext = url.pathExtension.lowercased()
             guard ext == "mobileprovision" || ext == "provisionprofile" else {
                 report(.wrongProfileFile)

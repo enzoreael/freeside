@@ -52,6 +52,7 @@ struct InstallSheet: View {
     @State private var runs = 0
     @State private var files: [AppItem] = []
     @State private var isPickingFile = false
+    @State private var isImporting = false
     @State private var popup: Popup?
     /// Goes on the way, because iOS does not update it by itself.
     @State private var replaced: AppItem?
@@ -159,7 +160,7 @@ struct InstallSheet: View {
             case .refreshAll: refreshAll
             }
         }
-        .fileImporter(isPresented: $isPickingFile, allowedContentTypes: [.ipa]) { result in
+        .documentImporter(isPresented: $isPickingFile, allowedContentTypes: [.ipa, .archive]) { result in
             handleImport(result)
         }
         .sheet(item: $extra, onDismiss: goOnAfterExtra) { extra in
@@ -306,7 +307,7 @@ struct InstallSheet: View {
                     .softBox()
             }
             VStack(spacing: 4) {
-                Pill(title: "Browse files", icon: "folder", wide: true, loud: files.isEmpty) {
+                Pill(title: isImporting ? "Importing..." : "Browse files", icon: "folder", wide: true, loud: files.isEmpty, isBusy: isImporting) {
                     isPickingFile = true
                 }
                 QuietButton(title: "Cancel") { dismiss() }
@@ -674,34 +675,31 @@ struct InstallSheet: View {
 
     private func handleImport(_ result: Result<URL, Error>) {
         switch result {
-        case .failure:
+        case .failure(let error):
+            log.add("File picker failed: \(error.localizedDescription)", .error)
             report("That file couldn't be opened", "Save it to your iPhone in the Files app and pick it again")
         case .success(let url):
+            let ext = url.pathExtension.lowercased()
             let accessed = url.startAccessingSecurityScopedResource()
-            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-            let fm = FileManager.default
-            guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first else {
-                report("That file couldn't be copied", "Free up some space and try again")
-                return
-            }
-            var name = url.lastPathComponent
-            if !name.lowercased().hasSuffix(".ipa") { name += ".ipa" }
-            name = name
-                .replacingOccurrences(of: "/", with: "_")
-                .replacingOccurrences(of: ":", with: "_")
-            let dest = docs.appendingPathComponent(name)
-            do {
-                if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
-                try fm.copyItem(at: url, to: dest)
-                syncFileToDisk(dest)
-                let fallback = dest.deletingPathExtension().lastPathComponent
-                Task {
+            log.add("Importing IPA: \(url.lastPathComponent)")
+            isImporting = true
+            Task {
+                defer { isImporting = false }
+                do {
+                    let dest = try await AppLibrary.importIPA(from: url, accessed: accessed)
+                    let fallback = dest.deletingPathExtension().lastPathComponent
                     let item = await Self.ipaItem(path: dest.path, fallbackName: fallback)
+                    if ext != "ipa" && item.bundle.isEmpty {
+                        try? FileManager.default.removeItem(at: dest)
+                        throw IPAImportError.notAnIPA
+                    }
                     files = await Self.localIPAs()
+                    log.add("Imported IPA: \(item.shownName)")
                     add(item)
+                } catch {
+                    log.add("Couldn't import IPA: \(error.localizedDescription)", .error)
+                    report("That file couldn't be copied", error.localizedDescription)
                 }
-            } catch {
-                report("That file couldn't be copied", "Free up some space and try again")
             }
         }
     }

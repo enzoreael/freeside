@@ -26,8 +26,11 @@ struct PairingSteps<Header: View>: View {
         .animation(Motion.glide, value: pairing.problem)
         .sensoryFeedback(.error, trigger: pairing.problem) { _, new in new != nil }
         .sensoryFeedback(.success, trigger: pairing.stage) { _, new in new == .paired }
-        .fileImporter(isPresented: $isPicking, allowedContentTypes: [.propertyList, .xml, .data]) { result in
-            if case .success(let url) = result { pairing.add(url) }
+        .documentImporter(isPresented: $isPicking, allowedContentTypes: [.propertyList, .xml, .data]) { result in
+            if case .success(let url) = result {
+                defer { AppLibrary.removeIfTemporary(url) }
+                pairing.add(url)
+            }
         }
         .onAppear { pairing.reset() }
         .onDisappear { pairing.stop() }

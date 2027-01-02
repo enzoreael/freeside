@@ -49,7 +49,7 @@ struct TweaksPage: View {
                 }
             }
         }
-        .fileImporter(isPresented: $isPicking, allowedContentTypes: TweakFiles.types, allowsMultipleSelection: true, onCompletion: add)
+        .documentImporter(isPresented: $isPicking, allowedContentTypes: TweakFiles.types, allowsMultipleSelection: true, onCompletion: add)
         .popup($popup)
     }
 
@@ -109,6 +109,7 @@ struct TweaksPage: View {
         var added: [String] = []
         if case .success(let urls) = result {
             for url in urls {
+                defer { AppLibrary.removeIfTemporary(url) }
                 do throws(TweakFiles.Problem) { added.append(try TweakFiles.add(url)) } catch { problem = error }
             }
         } else {
