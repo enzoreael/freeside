@@ -22,7 +22,7 @@ struct ProfileFlow: View {
     var use: (String) -> Void = { _ in }
     var then: (() -> Void)?
     /// Without an app: what signing in is good for, and what goes on after it. Else the sheet closes.
-    private var reason = "Then Freeside can create profiles for you"
+    private var reason = String(localized: "Then Freeside can create profiles for you")
     private var signedIn: (() -> Void)?
 
     @Environment(AppLibrary.self) private var library
@@ -129,7 +129,8 @@ struct ProfileFlow: View {
             case .code: enterCode.transition(.blurReplace)
             case .choose: if let app { choose(app).transition(.blurReplace) }
             case .pair:
-                PairingSteps(next: base ? "Then Freeside makes its profile" : app.map { "Now \($0.shownName) gets its profile" }, leave: { dismiss() }) {
+                PairingSteps(next: base ? String(localized: "Then Freeside makes its profile")
+                                 : app.map { String(format: String(localized: "Now %@ gets its profile"), $0.shownName) }, leave: { dismiss() }) {
                     guard app != nil else { return dismiss() }
                     withAnimation(Motion.glide) { stage = .create }
                 } header: { title, line, isProblem in header(title, line, isProblem) }
@@ -146,7 +147,7 @@ struct ProfileFlow: View {
         }
     }
 
-    @ViewBuilder private func header(_ title: String, _ line: String) -> some View { header(title, problem?.rawValue ?? line, problem != nil) }
+    @ViewBuilder private func header(_ title: String, _ line: String) -> some View { header(title, problem?.words ?? line, problem != nil) }
 
     @ViewBuilder private func header(_ title: String, _ line: String, _ isProblem: Bool) -> some View {
         if let app {
@@ -169,21 +170,21 @@ struct ProfileFlow: View {
     private func intro(_ app: AppItem) -> some View {
         let name = targetName
         let isStuck = cost == .tooMuch
-        let title: String = if isStuck { "No App IDs left" }
-            else if base { "One profile for every app" }
-            else { "A profile just for \(name)" }
-        let line: String = if isStuck { "New ones come in a few days" }
-            else if base { "Freeside's own profile is made for your current certificate" }
-            else { "This is optional and you can skip it" }
+        let title: String = if isStuck { String(localized: "No App IDs left") }
+            else if base { String(localized: "One profile for every app") }
+            else { String(format: String(localized: "A profile just for %@"), name) }
+        let line: String = if isStuck { String(localized: "New ones come in a few days") }
+            else if base { String(localized: "Freeside's own profile is made for your current certificate") }
+            else { String(localized: "This is optional and you can skip it") }
         return VStack(spacing: 22) {
             header(title, line)
             VStack(alignment: .leading, spacing: 12) {
                 if base {
-                    if !isStuck { point("check", Palette.good, "The exploit signs every app with this one profile, so you never need one for each app") }
-                    point("info", Palette.steel, "Uses Freeside's own App ID again, so it costs nothing when Apple knows it")
+                    if !isStuck { point("check", Palette.good, String(localized: "The exploit signs every app with this one profile, so you never need one for each app")) }
+                    point("info", Palette.steel, String(localized: "Uses Freeside's own App ID again, so it costs nothing when Apple knows it"))
                 } else {
-                    if !isStuck { point("check", Palette.good, "Helps when Now Playing or saved passwords don't work in \(name)") }
-                    point("info", Palette.steel, "If \(name) works fine you don't need it")
+                    if !isStuck { point("check", Palette.good, String(format: String(localized: "Helps when Now Playing or saved passwords don't work in %@"), name)) }
+                    point("info", Palette.steel, String(format: String(localized: "If %@ works fine you don't need it"), name))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -193,23 +194,25 @@ struct ProfileFlow: View {
                 if isStuck {
                     // One that is there already is the way out.
                     if !others.isEmpty { useAnother(loud: true).padding(.bottom, 4) }
-                    if let without { Pill(title: "Install without it", wide: true, loud: others.isEmpty, action: without) }
-                    else if others.isEmpty { Pill(title: "OK", wide: true, loud: true) { dismiss() } }
-                    if without != nil || !others.isEmpty { QuietButton(title: "Not now") { dismiss() } }
+                    if let without { Pill(title: String(localized: "Install without it"), wide: true, loud: others.isEmpty, action: without) }
+                    else if others.isEmpty { Pill(title: String(localized: "OK"), wide: true, loud: true) { dismiss() } }
+                    if without != nil || !others.isEmpty { QuietButton(title: String(localized: "Not now")) { dismiss() } }
                 } else {
-                    Pill(title: account.isSignedIn ? (base ? "Create the Freeside profile" : "Create profile for \(name)") : "Sign in with Apple ID",
+                    Pill(title: account.isSignedIn
+                            ? (base ? String(localized: "Create the Freeside profile") : String(format: String(localized: "Create profile for %@"), name))
+                            : String(localized: "Sign in with Apple ID"),
                          icon: account.isSignedIn ? "verified" : "apple",
                          wide: true, loud: true) { withAnimation(Motion.glide) { stage = account.isSignedIn ? ready : .signIn } }
                     if account.isSignedIn, !others.isEmpty { useAnother(loud: false).padding(.top, 4) }
-                    if base { QuietButton(title: "Add a profile file instead", icon: "folder") { openSigning() } }
-                    QuietButton(title: without == nil ? "Not now" : "Install without it") { if let without { without() } else { dismiss() } }
+                    if base { QuietButton(title: String(localized: "Add a profile file instead"), icon: "folder") { openSigning() } }
+                    QuietButton(title: without == nil ? String(localized: "Not now") : String(localized: "Install without it")) { if let without { without() } else { dismiss() } }
                 }
             }
         }
     }
 
     private func useAnother(loud: Bool) -> some View {
-        Pill(title: "Use one you already have", icon: "id", wide: true, loud: loud) { withAnimation(Motion.glide) { stage = .choose } }
+        Pill(title: String(localized: "Use one you already have"), icon: "id", wide: true, loud: loud) { withAnimation(Motion.glide) { stage = .choose } }
     }
 
     // MARK: A new App ID or one that is there
@@ -217,11 +220,11 @@ struct ProfileFlow: View {
     private func choose(_ app: AppItem) -> some View {
         let own = account.cost(of: SigningProfiles.shared.appID(for: app.bundle))
         return VStack(spacing: 20) {
-            header("Choose an App ID", "\(app.shownName) installs with the one you tap")
+            header(String(localized: "Choose an App ID"), String(format: String(localized: "%@ installs with the one you tap"), app.shownName))
             if own != .tooMuch {
                 Button { pick("") } label: {
-                    choice(app.shownArt, app.shownName, own == .none ? "Its own" : "A new one for \(app.shownName)",
-                           own == .none ? "You have it already" : costLine(own), isChosen: chosen.isEmpty)
+                    choice(app.shownArt, app.shownName, own == .none ? String(localized: "Its own") : String(format: String(localized: "A new one for %@"), app.shownName),
+                           own == .none ? String(localized: "You have it already") : costLine(own), isChosen: chosen.isEmpty)
                 }
                 .buttonStyle(Pressable())
                 .pane(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -241,7 +244,7 @@ struct ProfileFlow: View {
                         .padding(.horizontal, 18)
                 }
             }
-            QuietButton(title: "Cancel") { dismiss() }
+            QuietButton(title: String(localized: "Cancel")) { dismiss() }
         }
     }
 
@@ -256,9 +259,9 @@ struct ProfileFlow: View {
     private func pick(_ id: String) {
         // iOS knows apps by their ID, so the one that has it now would be gone.
         if !id.isEmpty, let original, let there = library.installed(with: id, except: original) {
-            popup = Popup(picture: (there.shownArt, there.shownName), title: "Replace \(there.shownName)?",
-                          text: "It's on this iPhone with this App ID and \(original.shownName) takes its place",
-                          detail: id, choices: [.init(title: "Use it anyway") { take(id) }])
+            popup = Popup(picture: (there.shownArt, there.shownName), title: String(format: String(localized: "Replace %@?"), there.shownName),
+                          text: String(format: String(localized: "It's on this iPhone with this App ID and %@ takes its place"), original.shownName),
+                          detail: id, choices: [.init(title: String(localized: "Use it anyway")) { take(id) }])
         } else { take(id) }
     }
 
@@ -286,7 +289,8 @@ struct ProfileFlow: View {
 
     private var signIn: some View {
         VStack(spacing: 20) {
-            header("Sign in with Apple ID", triesAnother ? "Trying another way" : app.map { "Apple creates a profile for \($0.shownName)" } ?? reason)
+            header(String(localized: "Sign in with Apple ID"), triesAnother ? String(localized: "Trying another way")
+                    : app.map { String(format: String(localized: "Apple creates a profile for %@"), $0.shownName) } ?? reason)
             VStack(spacing: 0) {
                 TextField("Email", text: $email, prompt: Text("Email").foregroundStyle(Palette.faint))
                     .style(.row)
@@ -299,7 +303,7 @@ struct ProfileFlow: View {
                     .onSubmit { toPassword += 1 }
                     .frame(minHeight: 52)
                 HStack(spacing: 8) {
-                    PasswordField(prompt: "Password", text: $password, isShown: isShown, startsTyping: false, takesOver: toPassword, submit: check)
+                    PasswordField(prompt: String(localized: "Password"), text: $password, isShown: isShown, startsTyping: false, takesOver: toPassword, submit: check)
                     ShowButton(isShown: $isShown)
                 }
                 .frame(minHeight: 52)
@@ -311,12 +315,12 @@ struct ProfileFlow: View {
 
             VStack(spacing: 8) {
                 // With an answer nobody expected the details take that place, so there is something to go by.
-                Text((problem == .unknown ? account.lastError : nil) ?? "Your password goes straight to Apple and is never saved")
+                Text((problem == .unknown ? account.lastError : nil) ?? String(localized: "Your password goes straight to Apple and is never saved"))
                     .font(.footnote).foregroundStyle(Palette.quiet).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 2)
-                Pill(title: work == nil ? "Sign in" : "Signing in", wide: true, loud: true, isBusy: work != nil, action: check)
-                QuietButton(title: "Cancel") { dismiss() }
+                Pill(title: work == nil ? String(localized: "Sign in") : String(localized: "Signing in"), wide: true, loud: true, isBusy: work != nil, action: check)
+                QuietButton(title: String(localized: "Cancel")) { dismiss() }
             }
         }
         .task {
@@ -352,17 +356,17 @@ struct ProfileFlow: View {
 
     private var enterCode: some View {
         VStack(spacing: 24) {
-            header("Type in the code", isTexted ? "Apple sent you a text message" : "It shows on your Apple devices")
+            header(String(localized: "Type in the code"), isTexted ? String(localized: "Apple sent you a text message") : String(localized: "It shows on your Apple devices"))
             CodeField(code: $code, phase: codePhase, misses: misses, submit: finish)
                 .onChange(of: code) {
                     guard !code.isEmpty else { return }
                     withAnimation(Motion.glide) { (problem, codePhase) = (nil, .typing) }
                 }
             VStack(spacing: 4) {
-                Pill(title: isTexted ? "Send it again" : "Get a text message instead", wide: true) {
+                Pill(title: isTexted ? String(localized: "Send it again") : String(localized: "Get a text message instead"), wide: true) {
                     sendText()
                 }
-                QuietButton(title: "Back") {
+                QuietButton(title: String(localized: "Back")) {
                     work?.cancel()
                     account.stopSigningIn()
                     (work, problem, isTexted, codePhase) = (nil, nil, false, .typing)
@@ -431,41 +435,49 @@ struct ProfileFlow: View {
 
     // MARK: The profile
 
-    static func count(_ number: Int) -> String { number == 0 ? "no App IDs" : number == 1 ? "1 App ID" : "\(number) App IDs" }
+    static func count(_ number: Int) -> String {
+        number == 0 ? String(localized: "no App IDs")
+            : number == 1 ? String(localized: "1 App ID")
+            : String(format: String(localized: "%lld App IDs"), number)
+    }
 
     private func costLine(_ cost: AppleAccount.Cost) -> String {
-        if case .one(let left) = cost { "Uses 1 of your \(Self.count(left))" } else { "This only takes a moment" }
+        if case .one(let left) = cost { String(format: String(localized: "Uses 1 of your %@"), Self.count(left)) }
+        else { String(localized: "This only takes a moment") }
     }
 
     private func create(_ app: AppItem) -> some View {
         let name = targetName
         let step1: RunPlan.Step = if base || chosen.isEmpty {
-            .init(title: "Adding \(name)", icon: "apps")
+            .init(title: String(format: String(localized: "Adding %@"), name), icon: "apps")
         } else {
-            .init(title: "Using the App ID of \(account.name(of: chosen) ?? "another app")", icon: "id")
+            .init(title: String(format: String(localized: "Using the App ID of %@"),
+                                account.name(of: chosen) ?? String(localized: "another app")), icon: "id")
         }
-        let doneLine: String = if base { "Every app uses it from now on" }
+        let doneLine: String = if base { String(localized: "Every app uses it from now on") }
             else if account.hasLimit {
-                isReused && account.left == 0 ? "It didn't use up a new one" : "You \(isReused ? "still " : "")have \(Self.count(account.left)) left this week"
-            } else { "Freeside uses it by itself from now on" }
+                isReused && account.left == 0 ? String(localized: "It didn't use up a new one")
+                    : isReused ? String(format: String(localized: "You still have %@ left this week"), Self.count(account.left))
+                    : String(format: String(localized: "You have %@ left this week"), Self.count(account.left))
+            } else { String(localized: "Freeside uses it by itself from now on") }
         return RunView(plan: RunPlan(
             art: app.shownArt,
             app: name,
             command: "create profile \(name)",
             steps: [
-                .init(title: "Adding your iPhone", icon: "phone"),
+                .init(title: String(localized: "Adding your iPhone"), icon: "phone"),
                 step1,
-                .init(title: base ? "Refreshing Freeside's profile" : "Creating the profile", icon: "verified")
+                .init(title: base ? String(localized: "Refreshing Freeside's profile") : String(localized: "Creating the profile"), icon: "verified")
             ],
             weakStep: 1,
-            running: "Creating a profile",
+            running: String(localized: "Creating a profile"),
             line: costLine(cost),
             detail: targetAppID,
-            hint: waiting.map { "\($0) right after that" } ?? "Keep Freeside open until it's done",
-            done: base ? "Freeside's profile is ready" : "\(name) has its profile",
+            hint: waiting.map { String(format: String(localized: "%@ right after that"), $0) } ?? String(localized: "Keep Freeside open until it's done"),
+            done: base ? String(localized: "Freeside's profile is ready") : String(format: String(localized: "%@ has its profile"), name),
             doneLine: doneLine,
-            failed: "Couldn't create the profile",
-            next: next ?? waiting.map { "\($0) now" },
+            failed: String(localized: "Couldn't create the profile"),
+            next: next ?? waiting.map { String(format: String(localized: "%@ now"), $0) },
             work: Samples.isOn ? nil : { step in
                 if base {
                     _ = try await account.ensureBaseProfile(step: step)
@@ -511,11 +523,11 @@ struct ProfileSheet: View {
         FittedSheet {
             if let app, !isReady {
                 VStack(spacing: 24) {
-                    SheetHeader(picture: .app(art: app.shownArt, name: app.shownName), title: "Set up signing first",
-                                text: "Apple needs your certificate to create a profile", detail: app.shownBundle)
+                    SheetHeader(picture: .app(art: app.shownArt, name: app.shownName), title: String(localized: "Set up signing first"),
+                                text: String(localized: "Apple needs your certificate to create a profile"), detail: app.shownBundle)
                     VStack(spacing: 4) {
-                        Pill(title: "Set Up Signing", icon: "key", wide: true, loud: true) { isSigning = true }
-                        QuietButton(title: "Not now") { dismiss() }
+                        Pill(title: String(localized: "Set Up Signing"), icon: "key", wide: true, loud: true) { isSigning = true }
+                        QuietButton(title: String(localized: "Not now")) { dismiss() }
                     }
                 }
             } else {
@@ -544,14 +556,38 @@ struct AppIDCost: View {
         case .none: EmptyView()
         case .one(let left):
             VStack(spacing: 10) {
-                VersionChange(old: "\(left)", new: "\(left - 1)", labels: ("App IDs now", "After this"))
-                Text("Free accounts get \(AppleAccount.limit) new App IDs every 7 days").font(.footnote).foregroundStyle(Palette.quiet)
+                VersionChange(old: "\(left)", new: "\(left - 1)", labels: (String(localized: "App IDs now"), String(localized: "After this")))
+                Text(String(format: String(localized: "Free accounts get %lld new App IDs every 7 days"), AppleAccount.limit))
+                    .font(.footnote).foregroundStyle(Palette.quiet)
                     .multilineTextAlignment(.center)
             }
         case .unknown:
-            Note(icon: "id", color: Palette.steel, text: "Uses 1 of your \(AppleAccount.limit) weekly App IDs", more: "An App ID already on your account costs nothing").softBox()
+            Note(icon: "id", color: Palette.steel,
+                 text: String(format: String(localized: "Uses 1 of your %lld weekly App IDs"), AppleAccount.limit),
+                 more: String(localized: "An App ID already on your account costs nothing")).softBox()
         case .tooMuch:
-            Note(icon: "id", color: Palette.warn, text: "A new App ID needs 1 slot and you have none left", more: "Reuse an App ID already on your account or install without it").softBox()
+            Note(icon: "id", color: Palette.warn, text: String(localized: "A new App ID needs 1 slot and you have none left"),
+                 more: String(localized: "Reuse an App ID already on your account or install without it")).softBox()
+        }
+    }
+}
+
+/// What Apple said, in the language on screen.
+private extension AppleAccount.Problem {
+    var words: String {
+        switch self {
+        case .noEmail: String(localized: "Type in your email first")
+        case .noPassword: String(localized: "Type in your password first")
+        case .wrongPassword: String(localized: "Wrong email or password")
+        case .wrongCode: String(localized: "That code isn't right so try again")
+        case .paused: String(localized: "Too many tries so wait a while")
+        case .offline: String(localized: "You're offline right now")
+        case .noServer: String(localized: "No sign-in server answers right now")
+        case .busy: String(localized: "Apple is busy so try again in a bit")
+        case .tooSlow: String(localized: "That took too long so try again")
+        case .unknown: String(localized: "Apple didn't let you in this time")
+        case .website: String(localized: "Sign in on account.apple.com first")
+        case .terms: String(localized: "Sign in on developer.apple.com first")
         }
     }
 }

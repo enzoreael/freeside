@@ -25,6 +25,16 @@ struct FreesideApp: App {
 
 enum AppTab: String, CaseIterable {
     case home = "Home", apps = "Apps", sources = "Sources", settings = "Settings"
+
+    /// Shown as the tab name. The raw value stays as it is: it names the icon and the start argument.
+    var title: String {
+        switch self {
+        case .home: String(localized: "Home")
+        case .apps: String(localized: "Apps")
+        case .sources: String(localized: "Sources")
+        case .settings: String(localized: "Settings")
+        }
+    }
 }
 
 enum Sheet: Identifiable, Hashable {
@@ -96,7 +106,7 @@ struct RootView: View {
                 NavigationStack {
                     SigningIdentityPage(startupProblem: startupSigningProblem)
                         .toolbar {
-                            ToolbarItem(placement: .confirmationAction) { Button("Done") { self.sheet = nil } }
+                            ToolbarItem(placement: .confirmationAction) { Button(String(localized: "Done")) { self.sheet = nil } }
                         }
                 }
                 .onAppear { startupSigningProblem = nil }
@@ -175,7 +185,7 @@ struct RootView: View {
     private var tabs: some View {
         TabView(selection: $tab) {
             ForEach(AppTab.allCases, id: \.self) { tab in
-                Tab(tab.rawValue, image: "Icons/\(tab.rawValue.lowercased())", value: tab) {
+                Tab(tab.title, image: "Icons/\(tab.rawValue.lowercased())", value: tab) {
                     NavigationStack {
                         switch tab {
                         case .home: HomeView()
@@ -339,9 +349,9 @@ private struct DirectPopup: View {
             case "panic": .panic {}
             case "clear": .clearLog {}
             case "report": .report {}
-            case "password": Popup(icon: "key", color: Palette.steel, title: "Certificate password",
-                                   text: "You got it when you exported it. Leave it empty if there was none",
-                                   field: .init(prompt: "Password", done: "Add certificate") { _ in })
+            case "password": Popup(icon: "key", color: Palette.steel, title: String(localized: "Certificate password"),
+                                   text: String(localized: "You got it when you exported it. Leave it empty if there was none"),
+                                   field: .init(prompt: String(localized: "Password"), done: String(localized: "Add certificate")) { _ in })
             default: nil
             }
         }

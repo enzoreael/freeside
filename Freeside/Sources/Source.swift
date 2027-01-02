@@ -12,7 +12,9 @@ struct Source: Identifiable, Hashable, Codable {
     var readAt: Date
 
     var id: String { address }
-    var count: String { apps.count == 1 ? "1 app" : "\(apps.count) apps" }
+    var count: String {
+        apps.count == 1 ? String(localized: "1 app") : String(format: String(localized: "%@ apps"), String(apps.count))
+    }
 }
 
 struct SourceApp: Identifiable, Hashable, Codable {
@@ -37,9 +39,9 @@ struct SourceApp: Identifiable, Hashable, Codable {
         let maker = developer.flatMap { $0.isEmpty ? nil : $0 }
         let number = version.flatMap { $0.isEmpty ? nil : $0 }
         return switch (number, maker) {
-        case let (number?, maker?): "\(number) by \(maker)"
-        case let (number?, nil): "Version \(number)"
-        case let (nil, maker?): "By \(maker)"
+        case let (number?, maker?): String(format: String(localized: "%@ by %@"), number, maker)
+        case let (number?, nil): String(format: String(localized: "Version %@"), number)
+        case let (nil, maker?): String(format: String(localized: "By %@"), maker)
         case (nil, nil): ""
         }
     }
@@ -56,12 +58,12 @@ enum SourceError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .address: "Use a link that starts with https"
-        case .offline: "You're offline so check your internet first"
-        case .silent: "This source isn't answering so try again later"
-        case .missing: "There's nothing at this link so check it for typos"
-        case .notASource: "This link opens but it isn't a source"
-        case .known: "You already have this source"
+        case .address: String(localized: "Use a link that starts with https")
+        case .offline: String(localized: "You're offline so check your internet first")
+        case .silent: String(localized: "This source isn't answering so try again later")
+        case .missing: String(localized: "There's nothing at this link so check it for typos")
+        case .notASource: String(localized: "This link opens but it isn't a source")
+        case .known: String(localized: "You already have this source")
         }
     }
 }

@@ -47,8 +47,9 @@ enum CodeNote {
 
     static func show(_ code: String) {
         let content = UNMutableNotificationContent()
-        content.title = "Your code is \(code.prefix(3)) \(code.suffix(3))"
-        content.body = "Type it in to pair with Freeside"
+        let (first, last) = (String(code.prefix(3)), String(code.suffix(3)))
+        content.title = String(format: String(localized: "Your code is %@ %@"), first, last)
+        content.body = String(localized: "Type it in to pair with Freeside")
         content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }

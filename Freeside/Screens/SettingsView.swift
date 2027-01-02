@@ -20,31 +20,31 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 22) {
             account
-            GroupCard(title: "Device Access") {
-                StatusRow(icon: "access", title: "Status", value: device.verificationTitle,
+            GroupCard(title: String(localized: "Device Access")) {
+                StatusRow(icon: "access", title: String(localized: "Status"), value: device.verificationTitle,
                           color: device.verificationColor, sign: device.verificationSign)
-                Row(icon: "clock", title: "Last started", value: device.lastVerified)
+                Row(icon: "clock", title: String(localized: "Last started"), value: device.lastVerified)
                 if device.isOSVersionSupported, !inContainer, signingStatus.ready {
                     Button { show(.verify) } label: {
-                        Row(icon: "refresh", title: device.isRunning ? "Start again" : "Start Device Access") { Chevron() }
+                        Row(icon: "refresh", title: device.isRunning ? String(localized: "Start again") : String(localized: "Start Device Access")) { Chevron() }
                     }
                     .buttonStyle(Pressable())
                     .disabled(device.verification == .running)
                 }
             }
-            GroupCard(title: "Signing") {
+            GroupCard(title: String(localized: "Signing")) {
                 NavigationLink { SigningIdentityPage() } label: {
-                    StatusRow(icon: "key", title: "Certificate", value: signingStatus.title,
+                    StatusRow(icon: "key", title: String(localized: "Certificate"), value: signingStatus.title,
                               color: signingStatus.color, sign: .more)
                 }
                 .buttonStyle(Pressable())
-                StatusRow(icon: "verified", title: "Profile", value: device.profileTitle,
+                StatusRow(icon: "verified", title: String(localized: "Profile"), value: device.profileTitle,
                           color: device.profileColor, sign: device.profileSign)
             }
-            GroupCard(title: "App") {
+            GroupCard(title: String(localized: "App")) {
                 version
                 NavigationLink { TweaksPage() } label: {
-                    Row(icon: "tweak", title: "Tweaks") {
+                    Row(icon: "tweak", title: String(localized: "Tweaks")) {
                         HStack(spacing: 6) {
                             if tweaks > 0 { Text("\(tweaks)").style(.row, Palette.quiet) }
                             Chevron()
@@ -53,13 +53,13 @@ struct SettingsView: View {
                 }
                 .buttonStyle(Pressable())
             }
-            GroupCard(title: "Help") {
+            GroupCard(title: String(localized: "Help")) {
                 NavigationLink { LogsView() } label: {
-                    Row(icon: "logs", title: "Logs") { Chevron() }
+                    Row(icon: "logs", title: String(localized: "Logs")) { Chevron() }
                 }
                 .buttonStyle(Pressable())
                 Button { popup = .report(report) } label: {
-                    Row(icon: "warning", title: "Report a problem") { Chevron() }
+                    Row(icon: "warning", title: String(localized: "Report a problem")) { Chevron() }
                 }
                 .buttonStyle(Pressable())
             }
@@ -73,7 +73,7 @@ struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: .signingIdentityChanged)) { _ in
             signingStatus = SigningIdentityStatus.current()
         }
-        .page("Settings", isTab: true)
+        .page(String(localized: "Settings"), isTab: true)
         .navigationDestination(isPresented: $showsDesignPreview) { DesignPreviewPage() }
         .popup($popup)
     }
@@ -85,9 +85,9 @@ struct SettingsView: View {
             HStack(spacing: 14) {
                 Avatar(size: 52)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(account.isSignedIn ? account.shownName : "Sign in to use profiles").font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
+                    Text(account.isSignedIn ? account.shownName : String(localized: "Sign in to use profiles")).font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
                         .minimumScaleFactor(0.7)
-                    Text(account.email ?? "Optional and free").style(.line, Palette.quiet)
+                    Text(account.email ?? String(localized: "Optional and free")).style(.line, Palette.quiet)
                         .lineLimit(account.isSignedIn ? 1 : nil).truncationMode(.middle)
                 }
                 .multilineTextAlignment(.leading)
@@ -111,11 +111,12 @@ struct SettingsView: View {
     @ViewBuilder private var version: some View {
         if updates.hasUpdate {
             Link(destination: updates.releaseURL) {
-                StatusRow(icon: "version", title: "Version", value: "\(updates.latestVersion) is out", color: Palette.good, sign: .more)
+                StatusRow(icon: "version", title: String(localized: "Version"),
+                          value: String(format: String(localized: "%@ is out"), updates.latestVersion), color: Palette.good, sign: .more)
             }
             .buttonStyle(Pressable())
         } else {
-            Row(icon: "version", title: "Version", value: updates.currentVersion)
+            Row(icon: "version", title: String(localized: "Version"), value: updates.currentVersion)
         }
     }
 
@@ -180,8 +181,8 @@ struct DesignPreviewPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 18)
             Group {
-                GroupCard(title: "Runs") {
-                    Row(title: "Next run fails with") {
+                GroupCard(title: String(localized: "Runs")) {
+                    Row(title: String(localized: "Next run fails with")) {
                         Picker("Next run fails with", selection: $device.failsNext) {
                             Text("Nothing").tag(Problem?.none)
                             ForEach(Problem.allCases, id: \.self) { Text($0.rawValue).tag(Problem?.some($0)) }
@@ -190,7 +191,7 @@ struct DesignPreviewPage: View {
                         .tint(Palette.steel)
                     }
                 }
-                GroupCard(title: "Device and signing") {
+                GroupCard(title: String(localized: "Device and signing")) {
                     Toggle(isOn: $pretendsSigning) {
                         Text("Pretend signing is set up").style(.row)
                     }
@@ -207,20 +208,20 @@ struct DesignPreviewPage: View {
                     .padding(.horizontal, 18)
                     .frame(minHeight: Metrics.row)
                 }
-                GroupCard(title: "Samples") {
+                GroupCard(title: String(localized: "Samples")) {
                     Button {
                         let added = library.add(Sample.files[0])
                         show(.shared(added))
                     } label: {
-                        Row(title: "Pretend an IPA was shared") { EmptyView() }
+                        Row(title: String(localized: "Pretend an IPA was shared")) { EmptyView() }
                     }
                     .buttonStyle(Pressable())
                     Button { device.showRestartNeeded() } label: {
-                        Row(title: "Show Restart Needed") { EmptyView() }
+                        Row(title: String(localized: "Show Restart Needed")) { EmptyView() }
                     }
                     .buttonStyle(Pressable())
                     Button { device.restart() } label: {
-                        Row(title: "Pretend it restarted") { EmptyView() }
+                        Row(title: String(localized: "Pretend it restarted")) { EmptyView() }
                     }
                     .buttonStyle(Pressable())
                     Button {
@@ -229,14 +230,14 @@ struct DesignPreviewPage: View {
                         pretendsSigning = false
                         SigningIdentityStatus.pretendsReady = false
                     } label: {
-                        Row(title: "Turn all preview states off") { EmptyView() }
+                        Row(title: String(localized: "Turn all preview states off")) { EmptyView() }
                     }
                     .buttonStyle(Pressable())
                 }
             }
         }
         .padding(.top, 8)
-        .page("Design preview")
+        .page(String(localized: "Design preview"))
         .onAppear {
             // Preview switches are never carried over from an earlier visit or
             // mistaken for the real signing state.

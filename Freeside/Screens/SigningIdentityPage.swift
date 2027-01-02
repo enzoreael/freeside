@@ -14,7 +14,7 @@ struct SigningIdentityStatus {
     var hasProfileFile: Bool
 
     var ready: Bool { certReady && profileReady }
-    var title: String { ready ? "Ready" : "Setup Needed" }
+    var title: String { ready ? String(localized: "Ready") : String(localized: "Setup Needed") }
     var color: Color { ready ? Palette.good : Palette.steel }
 
     /// Design preview: act as if a certificate was added.
@@ -24,7 +24,7 @@ struct SigningIdentityStatus {
 
     static func current() -> SigningIdentityStatus {
         if pretendsReady {
-            return SigningIdentityStatus(certificate: "Added", profile: "Freeside's own",
+            return SigningIdentityStatus(certificate: String(localized: "Added"), profile: String(localized: "Freeside's own"),
                                          certReady: true, profileReady: true, canRemove: true, hasProfileFile: true)
         }
         let fm = FileManager.default
@@ -44,35 +44,35 @@ struct SigningIdentityStatus {
         if has(docs, "signing.p12") {
             // A wrong password shows here and not only while installing.
             certReady = SigningCertificate.current() != nil
-            cert = certReady ? "Added" : "Add it again"
+            cert = certReady ? String(localized: "Added") : String(localized: "Add it again")
         } else if has(docs, "signing_cert.pem") && has(docs, "signing_key.pem") {
-            cert = "Added"; certReady = true
+            cert = String(localized: "Added"); certReady = true
         } else if has(docs, "signing_cert.pem") {
-            cert = "Add its key too"; certReady = false
+            cert = String(localized: "Add its key too"); certReady = false
         } else if has(docs, "signing_key.pem") {
-            cert = "Add the certificate too"; certReady = false
+            cert = String(localized: "Add the certificate too"); certReady = false
         } else if hasBundle("signing.p12") {
-            cert = "Built in"; certReady = true
+            cert = String(localized: "Built in"); certReady = true
         } else if hasBundle("signing_cert.pem") && hasBundle("signing_key.pem") {
-            cert = "Built in"; certReady = true
+            cert = String(localized: "Built in"); certReady = true
         } else {
-            cert = "Missing"; certReady = false
+            cert = String(localized: "Missing"); certReady = false
         }
 
         var profile: String
         var profileReady: Bool
         if has(docs, "signing.mobileprovision") {
-            profile = "Added"; profileReady = true
+            profile = String(localized: "Added"); profileReady = true
         } else if hasBundle("signing.mobileprovision") {
-            profile = "Built in"; profileReady = true
+            profile = String(localized: "Built in"); profileReady = true
         } else if hasBundle("embedded.mobileprovision") {
-            profile = "Freeside's own"; profileReady = true
+            profile = String(localized: "Freeside's own"); profileReady = true
         } else {
-            profile = "Missing"; profileReady = false
+            profile = String(localized: "Missing"); profileReady = false
         }
 
         let hasFile = profileReady
-        if !hasFile, AppleAccount.shared.isSignedIn { (profile, profileReady) = ("Created when needed", true) }
+        if !hasFile, AppleAccount.shared.isSignedIn { (profile, profileReady) = (String(localized: "Created when needed"), true) }
 
         let removable = ["signing.p12", "signing_cert.pem", "signing_key.pem",
                          "signing.mobileprovision", "signing_entitlements.plist",
@@ -253,17 +253,17 @@ struct SigningIdentityPage: View {
             }
 
             GroupCard {
-                StatusRow(icon: "key", title: "Certificate", value: status.certificate,
+                StatusRow(icon: "key", title: String(localized: "Certificate"), value: status.certificate,
                           color: status.certReady ? Palette.good : Palette.warn, sign: status.certReady ? .check : .warning)
-                StatusRow(icon: "verified", title: "Profile", value: status.profile,
+                StatusRow(icon: "verified", title: String(localized: "Profile"), value: status.profile,
                           color: status.profileReady ? Palette.good : Palette.warn, sign: status.profileReady ? .check : .warning)
             }
 
             if profiles.count > 1 {
-                GroupCard(title: "Saved profiles") {
+                GroupCard(title: String(localized: "Saved profiles")) {
                     ForEach(profiles) { profile in
                         Row(icon: "verified", title: profile.displayName,
-                            line: profile.wildcard ? "Works for any app" : profile.appID) { EmptyView() }
+                            line: profile.wildcard ? String(localized: "Works for any app") : profile.appID) { EmptyView() }
                     }
                 }
             }
@@ -271,18 +271,18 @@ struct SigningIdentityPage: View {
             CertificateCard(sheet: $sheet)
 
             Group {
-                GroupCard(title: "Or get it from") {
+                GroupCard(title: String(localized: "Or get it from")) {
                     choice("sidestore", "SideStore") { openStore(.sideStore) }
                     choice("altstore", "AltStore") { openStore(.altStore) }
                     choice("zeus", "Zeus") { popup = zeus }
                 }
 
-                GroupCard(title: "Profile") {
-                    choice("folder", "Add a file", "A .mobileprovision file") { isPicking = true }
+                GroupCard(title: String(localized: "Profile")) {
+                    choice("folder", String(localized: "Add a file"), String(localized: "A .mobileprovision file")) { isPicking = true }
                     NavigationLink { AccountPage() } label: {
                         Row(icon: account.isSignedIn ? "account" : "apple",
-                            title: account.isSignedIn ? account.shownName : "Sign in with Apple ID",
-                            line: "Freeside creates profiles for you") { Chevron() }
+                            title: account.isSignedIn ? account.shownName : String(localized: "Sign in with Apple ID"),
+                            line: String(localized: "Freeside creates profiles for you")) { Chevron() }
                     }
                     .buttonStyle(Pressable())
                 }
@@ -291,18 +291,18 @@ struct SigningIdentityPage: View {
             .opacity(container == nil ? 1 : 0.45)
 
             if status.canRemove, container == nil {
-                QuietButton(title: "Remove certificate", icon: "trash", color: Palette.fail) {
+                QuietButton(title: String(localized: "Remove certificate"), icon: "trash", color: Palette.fail) {
                     popup = Popup(
-                        icon: "key", color: Palette.steel, title: "Remove your certificate?",
-                        text: "Your apps stay but you can't install or update any until you add one again",
-                        choices: [.init(title: "Remove", icon: "trash", look: .danger) { withAnimation(Motion.glide) { removeImported() } }]
+                        icon: "key", color: Palette.steel, title: String(localized: "Remove your certificate?"),
+                        text: String(localized: "Your apps stay but you can't install or update any until you add one again"),
+                        choices: [.init(title: String(localized: "Remove"), icon: "trash", look: .danger) { withAnimation(Motion.glide) { removeImported() } }]
                     )
                 }
             }
         }
         .animation(Motion.glide, value: status.ready)
         .padding(.top, 4)
-        .page("Signing")
+        .page(String(localized: "Signing"))
         .sensoryFeedback(.success, trigger: status.ready) { _, new in new }
         .onAppear {
             status = SigningIdentityStatus.current()
@@ -323,15 +323,15 @@ struct SigningIdentityPage: View {
 
     private var zeus: Popup {
         Popup(
-            icon: "zeus", title: "Get it from Zeus", text: "",
+            icon: "zeus", title: String(localized: "Get it from Zeus"), text: "",
             steps: [
-                "Open Zeus and tap Certificate",
-                "Tap Export Certificate and copy the password it shows",
-                "Come back and pick Zeus Certificate.p12 from the Zeus folder"
+                String(localized: "Open Zeus and tap Certificate"),
+                String(localized: "Tap Export Certificate and copy the password it shows"),
+                String(localized: "Come back and pick Zeus Certificate.p12 from the Zeus folder")
             ],
             choices: [
-                .init(title: "Open Zeus", icon: "open") { openZeus() },
-                .init(title: "Pick the file", icon: "folder", look: .second) { sheet = .add }
+                .init(title: String(localized: "Open Zeus"), icon: "open") { openZeus() },
+                .init(title: String(localized: "Pick the file"), icon: "folder", look: .second) { sheet = .add }
             ]
         )
     }
@@ -348,8 +348,8 @@ struct SigningIdentityPage: View {
         var popup = Popup.problem(problem.title, problem.text)
         // Picking the file is always the way around it.
         if case .notInstalled = problem {
-            popup.choices = [.init(title: "Pick the file", icon: "folder") { sheet = .add }]
-            popup.cancel = "Close"
+            popup.choices = [.init(title: String(localized: "Pick the file"), icon: "folder") { sheet = .add }]
+            popup.cancel = String(localized: "Close")
         }
         show(popup)
     }

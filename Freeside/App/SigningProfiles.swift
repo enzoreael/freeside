@@ -97,7 +97,7 @@ final class SigningProfiles {
     private func withTeam(_ bundle: String) -> String { teamID.isEmpty || bundle.hasSuffix(".\(teamID)") ? bundle : "\(bundle).\(teamID)" }
 
     private static func shown(_ file: ProfileFile) -> SigningProfile {
-        SigningProfile(name: file.appID == "*" ? "Any app" : AppleAccount.shared.name(of: file.appID) ?? file.appName ?? file.appID,
+        SigningProfile(name: file.appID == "*" ? String(localized: "Any app") : AppleAccount.shared.name(of: file.appID) ?? file.appName ?? file.appID,
                        appID: file.appID, path: file.path)
     }
 
@@ -116,7 +116,7 @@ final class SigningProfiles {
         var imported: [SigningProfile] = []
         let id = MockSigningProfile.appID
         if SigningIdentityStatus.current().hasProfileFile, !made.contains(where: { $0.appID == id }) {
-            imported = [SigningProfile(name: id == "*" ? "Any app" : Sample.name(for: id), appID: id)]
+            imported = [SigningProfile(name: id == "*" ? String(localized: "Any app") : Sample.name(for: id), appID: id)]
         }
         return (imported + made).filter { !removed.contains($0.id) }
     }

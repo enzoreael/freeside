@@ -22,7 +22,7 @@ struct TweaksPage: View {
                     .padding(.horizontal, 18)
                 LazyVStack(spacing: 10) {
                     ForEach(tweaks, id: \.self) { tweak in
-                        SwipeCard(id: tweak, open: $open, actionTitle: "Delete") { delete(tweak) } content: { card(tweak) }
+                        SwipeCard(id: tweak, open: $open, actionTitle: String(localized: "Delete")) { delete(tweak) } content: { card(tweak) }
                             .contextMenu {
                                 Button { chosen = tweak } label: { Label("Add to app", image: "Icons/plus") }
                                 Button(role: .destructive) { delete(tweak) } label: { Label("Delete", image: "Icons/trash") }
@@ -32,13 +32,14 @@ struct TweaksPage: View {
             }
         }
         .padding(.top, 8)
-        .page("Tweaks")
+        .page(String(localized: "Tweaks"))
         .onScrollPhaseChange { _, new in if new == .interacting { open = nil } }
         .navigationDestination(item: $chosen) { TweakTargets(tweak: $0) }
         .overlay {
             if tweaks.isEmpty {
-                Nothing(icon: "tweak", title: "No tweaks yet", text: "Add .dylib or .deb files here and put them into your apps",
-                        button: ("Add tweaks", { isPicking = true }))
+                Nothing(icon: "tweak", title: String(localized: "No tweaks yet"),
+                        text: String(localized: "Add .dylib or .deb files here and put them into your apps"),
+                        button: (String(localized: "Add tweaks"), { isPicking = true }))
             }
         }
         .undoBar(gone) { gone = nil }
@@ -71,7 +72,7 @@ struct TweaksPage: View {
             .accessibilityElement(children: .combine)
             HStack(spacing: 14) {
                 // The pictures already say that it is about apps, and a long file name needs the room.
-                Pill(title: users.isEmpty ? "Add to app" : "Add") { chosen = tweak }
+                Pill(title: users.isEmpty ? String(localized: "Add to app") : String(localized: "Add")) { chosen = tweak }
                     .accessibilityLabel("Add \(tweak) to an app")
                 if textSize.isAccessibilitySize { pile(users, tweak) }
             }
@@ -88,16 +89,20 @@ struct TweaksPage: View {
     private func state(of tweak: String, in users: [AppItem]) -> String {
         let inside = users.filter { $0.hasInstalled(tweak) }
         if users.isEmpty { return TweakFiles.size(tweak) ?? "" }
-        if inside.isEmpty { return "Waits for install" }
-        if inside.count < users.count { return "\(inside.count) of \(users.count) installed" }
-        return inside.count == 1 ? "In \(inside[0].shownName)" : "In \(inside.count) apps"
+        if inside.isEmpty { return String(localized: "Waits for install") }
+        if inside.count < users.count {
+            return String(format: String(localized: "%ld of %ld installed"), inside.count, users.count)
+        }
+        return inside.count == 1
+            ? String(format: String(localized: "In %@"), inside[0].shownName)
+            : String(format: String(localized: "In %ld apps"), inside.count)
     }
 
     private func delete(_ tweak: String) {
         guard let restore = TweakFiles.delete(tweak) else { return }
         withAnimation(Motion.glide) {
             tweaks = TweakFiles.all
-            gone = Gone(text: "\(tweak) is deleted") {
+            gone = Gone(text: String(format: String(localized: "%@ is deleted"), tweak)) {
                 restore()
                 tweaks = TweakFiles.all
             }
@@ -115,7 +120,12 @@ struct TweaksPage: View {
             problem = .unreadable
         }
         withAnimation(Motion.glide) { tweaks = TweakFiles.all }
-        if !added.isEmpty { gone = Gone(text: added.count == 1 ? "\(added[0]) is saved" : "\(added.count) tweaks are saved", isGood: true) }
+        if !added.isEmpty {
+            let text = added.count == 1
+                ? String(format: String(localized: "%@ is saved"), added[0])
+                : String(format: String(localized: "%ld tweaks are saved"), added.count)
+            gone = Gone(text: text, isGood: true)
+        }
         guard let problem else { return }
         // Waits until the picker has gone, or the pop-up would not open.
         Task {
@@ -146,20 +156,22 @@ private struct TweakTargets: View {
                 Text("Pick the app that gets \(tweak)").style(.line, Palette.quiet)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 18)
-                if all.count > 7 { SearchBar(prompt: "Search your apps", text: $search) }
-                part("Installed", apps.filter(\.isInstalled))
-                part("Not installed", apps.filter { !$0.isInstalled })
+                if all.count > 7 { SearchBar(prompt: String(localized: "Search your apps"), text: $search) }
+                part(String(localized: "Installed"), apps.filter(\.isInstalled))
+                part(String(localized: "Not installed"), apps.filter { !$0.isInstalled })
             }
         }
         .padding(.top, 8)
-        .page("Add to app")
+        .page(String(localized: "Add to app"))
         .scrollDismissesKeyboard(.immediately)
         .overlay {
             if all.isEmpty {
-                Nothing(icon: "apps", title: "No apps yet", text: "Add an IPA first and then you can put tweaks into it",
-                        button: ("Add an IPA", { show(.file) }))
+                Nothing(icon: "apps", title: String(localized: "No apps yet"),
+                        text: String(localized: "Add an IPA first and then you can put tweaks into it"),
+                        button: (String(localized: "Add an IPA"), { show(.file) }))
             } else if apps.isEmpty {
-                Nothing(icon: "search", title: "Nothing found", text: "Try another name or bundle ID")
+                Nothing(icon: "search", title: String(localized: "Nothing found"),
+                        text: String(localized: "Try another name or bundle ID"))
             }
         }
         .navigationDestination(item: $chosen) { app in
@@ -179,7 +191,7 @@ private struct TweakTargets: View {
                                 Artwork(art: app.shownArt, name: app.shownName, size: 40)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(app.shownName).style(.row).lineLimit(1)
-                                    Text(hasIt ? "Already has it" : app.shownBundle).style(.line, Palette.quiet).lineLimit(1).truncationMode(.middle)
+                                    Text(hasIt ? String(localized: "Already has it") : app.shownBundle).style(.line, Palette.quiet).lineLimit(1).truncationMode(.middle)
                                 }
                                 Spacer(minLength: 8)
                                 if hasIt { Icon("check", size: 20).foregroundStyle(Palette.good) } else { Chevron() }

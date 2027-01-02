@@ -15,14 +15,14 @@ struct Starter: Identifiable {
     var id: String { address }
 
     static let all = [
-        Starter(name: "AltStore", line: "Delta and Clip", address: "https://apps.altstore.io"),
-        Starter(name: "SideStore Team Picks", line: "Emulators and tools", address: "https://community-apps.sidestore.io/sidecommunity.json"),
-        Starter(name: "UTM Repository", line: "Windows and Linux on your iPhone", address: "https://alt.getutm.app"),
-        Starter(name: "Provenance Emulator", line: "Classic consoles in one app", address: "https://provenance-emu.com/apps.json"),
-        Starter(name: "OatmealDome's AltStore Source", line: "GameCube and Wii games", address: "https://altstore.oatmealdome.me"),
-        Starter(name: "crystall1ne.dev", line: "Minecraft Java Edition", address: "https://alt.crystall1ne.dev", isIncluded: false),
-        Starter(name: "iTorrent Source", line: "A torrent app", address: "https://xitrix.github.io/iTorrent/AltStore.json", isIncluded: false),
-        Starter(name: "iSH", line: "A Linux shell", address: "https://ish.app/altstore.json", isIncluded: false)
+        Starter(name: "AltStore", line: String(localized: "Delta and Clip"), address: "https://apps.altstore.io"),
+        Starter(name: "SideStore Team Picks", line: String(localized: "Emulators and tools"), address: "https://community-apps.sidestore.io/sidecommunity.json"),
+        Starter(name: "UTM Repository", line: String(localized: "Windows and Linux on your iPhone"), address: "https://alt.getutm.app"),
+        Starter(name: "Provenance Emulator", line: String(localized: "Classic consoles in one app"), address: "https://provenance-emu.com/apps.json"),
+        Starter(name: "OatmealDome's AltStore Source", line: String(localized: "GameCube and Wii games"), address: "https://altstore.oatmealdome.me"),
+        Starter(name: "crystall1ne.dev", line: String(localized: "Minecraft Java Edition"), address: "https://alt.crystall1ne.dev", isIncluded: false),
+        Starter(name: "iTorrent Source", line: String(localized: "A torrent app"), address: "https://xitrix.github.io/iTorrent/AltStore.json", isIncluded: false),
+        Starter(name: "iSH", line: String(localized: "A Linux shell"), address: "https://ish.app/altstore.json", isIncluded: false)
     ]
 
     /// Stands in until it was read for the first time.

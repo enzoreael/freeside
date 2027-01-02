@@ -465,7 +465,8 @@ final class AppLibrary {
                 ipaInLibrary = true
             }
             if ipaInLibrary {
-                gone = Gone(text: "The IPA of \(app.shownName) is still in your library", button: "Show") { [weak self] in
+                gone = Gone(text: String(format: String(localized: "The IPA of %@ is still in your library"), app.shownName),
+                            button: String(localized: "Show")) { [weak self] in
                     self?.shelf = .saved
                 }
             }
@@ -480,7 +481,7 @@ final class AppLibrary {
         let old = saved.remove(at: index)
         if waiting?.app == old.id { waiting = nil }
         persist()
-        gone = Gone(text: "\(old.shownName) is deleted") { [weak self] in
+        gone = Gone(text: String(format: String(localized: "%@ is deleted"), old.shownName)) { [weak self] in
             guard let self, !self.saved.contains(where: { $0.id == old.id }) else { return }
             self.saved.insert(old, at: min(index, self.saved.count))
             self.persist()

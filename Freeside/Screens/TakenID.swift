@@ -38,21 +38,27 @@ struct TakenID: View {
     var body: some View {
         let name = blocker.shownName
         VStack(spacing: 22) {
-            RunHeader(title: isSameApp ? "Update \(name)?" : "Replace \(name)?",
-                      line: isSameApp ? "You installed it with another certificate" : "It has the same Bundle ID", detail: app.shownBundle) {
+            RunHeader(title: isSameApp ? String(format: String(localized: "Update %@?"), name)
+                                    : String(format: String(localized: "Replace %@?"), name),
+                      line: isSameApp ? String(localized: "You installed it with another certificate")
+                        : String(localized: "It has the same Bundle ID"), detail: app.shownBundle) {
                 RunEmblem(art: app.shownArt, name: app.shownName, pace: .empty, state: .running)
             }
             if isSameApp, let new = app.update, new != app.version { VersionChange(old: app.version, new: new) }
-            Note(icon: "info", color: Palette.steel, text: "Freeside keeps the data in \(name)", more: "It backs up the old copy, replaces it and puts everything back")
+            Note(icon: "info", color: Palette.steel,
+                 text: String(format: String(localized: "Freeside keeps the data in %@"), name),
+                 more: String(localized: "It backs up the old copy, replaces it and puts everything back"))
                 .softBox()
             VStack(spacing: 4) {
-                Pill(title: isSameApp ? "Update \(name)" : "Replace \(name)", icon: "update", wide: true, loud: true, action: replace)
+                Pill(title: isSameApp ? String(format: String(localized: "Update %@"), name)
+                                    : String(format: String(localized: "Replace %@"), name),
+                     icon: "update", wide: true, loud: true, action: replace)
                 Group {
-                    if let openOptions { Pill(title: "Install options", icon: "options", wide: true, action: openOptions) }
-                    else { Pill(title: "Keep both", icon: "copy", wide: true, action: addSecond) }
+                    if let openOptions { Pill(title: String(localized: "Install options"), icon: "options", wide: true, action: openOptions) }
+                    else { Pill(title: String(localized: "Keep both"), icon: "copy", wide: true, action: addSecond) }
                 }
                 .padding(.top, 4)
-                QuietButton(title: openOptions == nil ? "Cancel" : "Later", action: cancel)
+                QuietButton(title: openOptions == nil ? String(localized: "Cancel") : String(localized: "Later"), action: cancel)
             }
         }
     }

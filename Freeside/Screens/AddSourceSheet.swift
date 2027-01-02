@@ -21,7 +21,7 @@ struct AddSourceSheet: View {
     var body: some View {
         FittedSheet {
             VStack(spacing: 20) {
-                if found == nil { SheetHeader(title: "Add a source", text: problem ?? "Paste its link here", isProblem: problem != nil) }
+                if found == nil { SheetHeader(title: String(localized: "Add a source"), text: problem ?? String(localized: "Paste its link here"), isProblem: problem != nil) }
                 if let found { preview(found) } else { entry }
             }
         }
@@ -76,7 +76,7 @@ struct AddSourceSheet: View {
                 .disabled(isReading)
             }
 
-            Pill(title: isReading ? "Checking" : "Continue", wide: true, loud: true, action: look)
+            Pill(title: isReading ? String(localized: "Checking") : String(localized: "Continue"), wide: true, loud: true, action: look)
                 .disabled(address.isEmpty || isReading)
                 .padding(.top, 4)
         }
@@ -84,7 +84,7 @@ struct AddSourceSheet: View {
 
     private func preview(_ source: Source) -> some View {
         VStack(spacing: 22) {
-            SheetHeader(picture: .app(art: source.art, name: source.name), title: "Add \(source.name)?",
+            SheetHeader(picture: .app(art: source.art, name: source.name), title: String(format: String(localized: "Add %@?"), source.name),
                         text: source.count)
             if faces(source).count > 1 {
                 HStack(spacing: 10) {
@@ -92,15 +92,16 @@ struct AddSourceSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Note(icon: "warning", color: Palette.warn, text: "Only add sources you trust", more: "Apple doesn't check these apps")
+            Note(icon: "warning", color: Palette.warn, text: String(localized: "Only add sources you trust"),
+                 more: String(localized: "Apple doesn't check these apps"))
                 .softBox()
             VStack(spacing: 4) {
-                Pill(title: "Add source", wide: true, loud: true) {
+                Pill(title: String(localized: "Add source"), wide: true, loud: true) {
                     library.add(source)
                     apps.checkSourceUpdates(library.sources)
                     dismiss()
                 }
-                QuietButton(title: "Back") { found = nil }
+                QuietButton(title: String(localized: "Back")) { found = nil }
             }
         }
     }

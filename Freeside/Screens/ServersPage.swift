@@ -9,8 +9,9 @@ struct ServersPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text(servers.hasPhone ? "Your iPhone signs in to Apple by itself. If that doesn't work one of these servers helps. They never get your email or password"
-                : "Apple only lets real devices sign in and these servers help with that. They never get your email or password")
+            Text(servers.hasPhone
+                 ? String(localized: "Your iPhone signs in to Apple by itself. If that doesn't work one of these servers helps. They never get your email or password")
+                 : String(localized: "Apple only lets real devices sign in and these servers help with that. They never get your email or password"))
                 .style(.line, Palette.quiet)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 18)
@@ -18,7 +19,8 @@ struct ServersPage: View {
             GroupCard {
                 Button { choose(nil) } label: {
                     Row(icon: servers.hasPhone ? "phone" : "server", iconColor: servers.chosen == nil ? Palette.steel : Palette.quiet,
-                        title: servers.hasPhone ? "This iPhone goes first" : "Freeside picks one", line: "Best for almost everyone") {
+                        title: servers.hasPhone ? String(localized: "This iPhone goes first") : String(localized: "Freeside picks one"),
+                        line: String(localized: "Best for almost everyone")) {
                         tick(servers.chosen == nil)
                     }
                 }
@@ -26,18 +28,19 @@ struct ServersPage: View {
                 .accessibilityAddTraits(servers.chosen == nil ? .isSelected : [])
             }
 
-            GroupCard(title: "Or start with a server") {
+            GroupCard(title: String(localized: "Or start with a server")) {
                 ForEach(servers.all) { server in row(server) }
-                Button { popup = ask } label: { Row(icon: "plus", title: "Add your own") { EmptyView() } }.buttonStyle(Pressable())
+                Button { popup = ask } label: { Row(icon: "plus", title: String(localized: "Add your own")) { EmptyView() } }
+                    .buttonStyle(Pressable())
             }
 
-            QuietButton(title: "Check them again", icon: "refresh") { checks += 1 }
+            QuietButton(title: String(localized: "Check them again"), icon: "refresh") { checks += 1 }
         }
         .animation(Motion.glide, value: servers.chosen)
         .animation(Motion.glide, value: servers.health)
         .animation(Motion.glide, value: servers.mine)
         .padding(.top, 4)
-        .page("Sign-in servers")
+        .page(String(localized: "Sign-in servers"))
         .popup($popup)
         .undoBar(gone) { gone = nil }
         .task(id: checks) { await servers.check() }
@@ -48,7 +51,7 @@ struct ServersPage: View {
         return HStack(spacing: 0) {
             Button { choose(server.id) } label: {
                 Row(icon: "server", iconColor: isFirst ? Palette.steel : Palette.quiet, title: server.name,
-                    line: server.isMine ? "Yours" : server.host) {
+                    line: server.isMine ? String(localized: "Yours") : server.host) {
                     HStack(spacing: 10) {
                         health(server)
                         tick(isFirst)
@@ -70,7 +73,7 @@ struct ServersPage: View {
     @ViewBuilder private func health(_ server: SignInServer) -> some View {
         switch servers.health[server.id] {
         case .checking, nil: ProgressView().controlSize(.small)
-        case .works(let ms): Text(ms < 400 ? "Fast" : "Works").style(.line, Palette.good)
+        case .works(let ms): Text(ms < 400 ? String(localized: "Fast") : String(localized: "Works")).style(.line, Palette.good)
         case .silent: Text("No answer").style(.line, Palette.warn)
         }
     }
@@ -85,19 +88,23 @@ struct ServersPage: View {
     private func remove(_ server: SignInServer) {
         let wasChosen = servers.chosen == server.id
         servers.remove(server)
-        gone = Gone(text: "\(server.name) is gone") { servers.bringBack(server, wasChosen: wasChosen) }
+        gone = Gone(text: String(format: String(localized: "%@ is gone"), server.name)) { servers.bringBack(server, wasChosen: wasChosen) }
     }
 
     private var ask: Popup {
         Popup(
-            icon: "server", color: Palette.steel, title: "Add your own server", text: "It goes first and the others stay as backup",
-            field: .init(prompt: "ani.example.com", done: "Add server", isSecret: false) { text in
+            icon: "server", color: Palette.steel, title: String(localized: "Add your own server"),
+            text: String(localized: "It goes first and the others stay as backup"),
+            field: .init(prompt: "ani.example.com", done: String(localized: "Add server"), isSecret: false) { text in
                 do throws(SignInServers.AddProblem) {
-                    gone = Gone(text: "\(try servers.add(text).name) goes first now", isGood: true)
+                    let name = try servers.add(text).name
+                    gone = Gone(text: String(format: String(localized: "%@ goes first now"), name), isGood: true)
                 } catch {
                     popup = switch error {
-                    case .notAnAddress: .problem("That address doesn't work", "It looks like ani.example.com and needs https")
-                    case .known: .problem("It's in the list already", "Tap it and it goes first")
+                    case .notAnAddress: .problem(String(localized: "That address doesn't work"),
+                                                 String(localized: "It looks like ani.example.com and needs https"))
+                    case .known: .problem(String(localized: "It's in the list already"),
+                                          String(localized: "Tap it and it goes first"))
                     }
                 }
             }

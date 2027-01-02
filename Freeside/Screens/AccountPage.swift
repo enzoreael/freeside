@@ -29,23 +29,23 @@ struct AccountPage: View {
             CertificateCard(sheet: $certificate)
             if account.isSignedIn { profileList }
             phone
-            GroupCard(title: "Signing in") {
-                NavigationLink { ServersPage() } label: { link("server", "Sign-in servers", SignInServers.shared.chosenName) }
+            GroupCard(title: String(localized: "Signing in")) {
+                NavigationLink { ServersPage() } label: { link("server", String(localized: "Sign-in servers"), SignInServers.shared.chosenName) }
                     .buttonStyle(Pressable())
             }
             if account.isSignedIn {
-                QuietButton(title: "Sign out", color: Palette.fail) { popup = signOut }
+                QuietButton(title: String(localized: "Sign out"), color: Palette.fail) { popup = signOut }
             }
         }
         .animation(Motion.glide, value: profiles.all)
         .animation(Motion.glide, value: account.email)
         .padding(.top, 8)
-        .page("Account")
+        .page(String(localized: "Account"))
         .task(id: account.email) { await account.refresh() }
         .popup($popup)
         .undoBar(gone) { gone = nil }
         .sheet(isPresented: $isSigningIn, onDismiss: finishSigningIn) { ProfileSheet(app: app, isSure: true) { made = $0 } }
-        .sheet(isPresented: $isPairing, onDismiss: { if pairing.isKnown, pairing.hasFile { gone = Gone(text: "Freeside knows this iPhone now", isGood: true) } }) { PairingSheet() }
+        .sheet(isPresented: $isPairing, onDismiss: { if pairing.isKnown, pairing.hasFile { gone = Gone(text: String(localized: "Freeside knows this iPhone now"), isGood: true) } }) { PairingSheet() }
         .sheet(item: $creating, onDismiss: offerNewProfile) { app in
             ProfileSheet(app: app) { made = $0 }.onAppear { (last, made) = (app, nil) }
         }
@@ -66,15 +66,18 @@ struct AccountPage: View {
             .frame(maxWidth: .infinity)
 
             QuickFacts(facts: [
-                .init(label: "Account", value: account.hasLimit ? "Free" : "Paid"),
-                .init(label: "App IDs left", value: !account.hasLimit ? "No limit" : account.isKnown ? "\(account.left)" : "–"),
-                .init(label: profiles.all.count == 1 ? "Profile" : "Profiles", value: "\(profiles.all.count)")
+                .init(label: String(localized: "Account"), value: account.hasLimit ? String(localized: "Free") : String(localized: "Paid")),
+                .init(label: String(localized: "App IDs left"),
+                      value: !account.hasLimit ? String(localized: "No limit") : account.isKnown ? "\(account.left)" : "–"),
+                .init(label: profiles.all.count == 1 ? String(localized: "Profile") : String(localized: "Profiles"), value: "\(profiles.all.count)")
             ], isGlass: false)
 
-            GroupCard(title: "Apple ID") {
-                Row(icon: "developer", title: "Team", value: profiles.teamID)
-                NavigationLink { AppIDsPage() } label: { link("id", "App IDs", account.isKnown ? "\(account.appIDs.count) in use" : "") }
-                    .buttonStyle(Pressable())
+            GroupCard(title: String(localized: "Apple ID")) {
+                Row(icon: "developer", title: String(localized: "Team"), value: profiles.teamID)
+                NavigationLink { AppIDsPage() } label: {
+                    link("id", String(localized: "App IDs"), account.isKnown ? String(format: String(localized: "%lld in use"), account.appIDs.count) : "")
+                }
+                .buttonStyle(Pressable())
             }
         }
     }
@@ -94,13 +97,15 @@ struct AccountPage: View {
             .padding(.top, 6)
 
             GroupCard {
-                Row(icon: "verified", title: "Your app gets its own profile", line: "Apple creates it for \(app?.shownName ?? "you")") { EmptyView() }
-                Row(icon: "tweak", title: "More things work", line: "Like Now Playing and saved passwords") { EmptyView() }
-                Row(icon: "account", title: "Any free Apple ID is enough", line: "It covers \(AppleAccount.limit) new App IDs every 7 days") { EmptyView() }
+                Row(icon: "verified", title: String(localized: "Your app gets its own profile"),
+                    line: String(format: String(localized: "Apple creates it for %@"), app?.shownName ?? String(localized: "you"))) { EmptyView() }
+                Row(icon: "tweak", title: String(localized: "More things work"), line: String(localized: "Like Now Playing and saved passwords")) { EmptyView() }
+                Row(icon: "account", title: String(localized: "Any free Apple ID is enough"),
+                    line: String(format: String(localized: "It covers %lld new App IDs every 7 days"), AppleAccount.limit)) { EmptyView() }
             }
 
             VStack(spacing: 10) {
-                Pill(title: "Sign in with Apple ID", icon: "apple", wide: true, loud: true) { isSigningIn = true }
+                Pill(title: String(localized: "Sign in with Apple ID"), icon: "apple", wide: true, loud: true) { isSigningIn = true }
                 Text("Your password goes straight to Apple and is never saved")
                     .font(.footnote).foregroundStyle(Palette.quiet).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -110,10 +115,10 @@ struct AccountPage: View {
 
     /// Never shows the ID itself.
     private var phone: some View {
-        GroupCard(title: "This iPhone") {
+        GroupCard(title: String(localized: "This iPhone")) {
             Button { if pairing.hasFile { popup = changePairing } else { isPairing = true } } label: {
-                Row(icon: "phone", title: "Pairing file",
-                    line: pairing.isKnown ? "Freeside knows this iPhone" : "Only for your own profiles") {
+                Row(icon: "phone", title: String(localized: "Pairing file"),
+                    line: pairing.isKnown ? String(localized: "Freeside knows this iPhone") : String(localized: "Only for your own profiles")) {
                     HStack(spacing: 6) {
                         if pairing.isKnown { Icon("check", size: 19).foregroundStyle(Palette.good) } else { Text("Not yet").style(.row, Palette.quiet) }
                         Chevron()
@@ -125,11 +130,12 @@ struct AccountPage: View {
     }
 
     private var changePairing: Popup {
-        Popup(icon: "phone", color: Palette.steel, title: "Your pairing file", text: "It only stops working when you reset your iPhone or change its passcode", choices: [
-            .init(title: "Make a new one") { isPairing = true },
-            .init(title: "Remove it", icon: "trash", look: .second) {
+        Popup(icon: "phone", color: Palette.steel, title: String(localized: "Your pairing file"),
+              text: String(localized: "It only stops working when you reset your iPhone or change its passcode"), choices: [
+            .init(title: String(localized: "Make a new one")) { isPairing = true },
+            .init(title: String(localized: "Remove it"), icon: "trash", look: .second) {
                 pairing.remove()
-                gone = Gone(text: "The pairing file is gone", isGood: true)
+                gone = Gone(text: String(localized: "The pairing file is gone"), isGood: true)
             }
         ])
     }
@@ -137,7 +143,7 @@ struct AccountPage: View {
     private func finishSigningIn() {
         guard account.isSignedIn else { return }
         if app != nil, let made { return hasProfile(made) }
-        gone = Gone(text: "You're signed in as \(account.shownName)", isGood: true)
+        gone = Gone(text: String(format: String(localized: "You're signed in as %@"), account.shownName), isGood: true)
     }
 
     private func link(_ icon: String, _ title: String, _ value: String) -> some View {
@@ -151,10 +157,11 @@ struct AccountPage: View {
 
     private var signOut: Popup {
         Popup(
-            icon: "account", color: Palette.steel, title: "Sign out?", text: "Your apps and profiles stay. You only sign in again for new profiles",
-            choices: [.init(title: "Sign out") {
+            icon: "account", color: Palette.steel, title: String(localized: "Sign out?"),
+            text: String(localized: "Your apps and profiles stay. You only sign in again for new profiles"),
+            choices: [.init(title: String(localized: "Sign out")) {
                 account.signOut()
-                gone = Gone(text: "You're signed out", isGood: true)
+                gone = Gone(text: String(localized: "You're signed out"), isGood: true)
             }]
         )
     }
@@ -162,22 +169,23 @@ struct AccountPage: View {
     // MARK: Profiles
 
     private var profileList: some View {
-        GroupCard(title: "Profiles") {
+        GroupCard(title: String(localized: "Profiles")) {
             ForEach(profiles.all) { profile in
-                AppRow(art: library.art(of: profile.name), name: profile.name, title: profile.name, line: profile.fitsAnyApp ? "Fits any app" : profile.appID) {
+                AppRow(art: library.art(of: profile.name), name: profile.name, title: profile.name,
+                       line: profile.fitsAnyApp ? String(localized: "Fits any app") : profile.appID) {
                     Button { remove(profile) } label: {
                         Icon("trash", size: 20).foregroundStyle(Palette.quiet).frame(width: 44, height: 44)
                     }
                     .buttonStyle(Pressable())
                     .padding(.trailing, -13)
-                    .accessibilityLabel("Remove the profile for \(profile.name)")
+                    .accessibilityLabel(String(format: String(localized: "Remove the profile for %@"), profile.name))
                 }
             }
             if account.isSignedIn, !without.isEmpty {
                 Menu {
                     ForEach(without) { app in Button(app.shownName) { creating = app } }
                 } label: {
-                    Row(icon: "plus", iconColor: Palette.steel, title: "Create a profile") { EmptyView() }
+                    Row(icon: "plus", iconColor: Palette.steel, title: String(localized: "Create a profile")) { EmptyView() }
                 }
             }
         }
@@ -188,7 +196,7 @@ struct AccountPage: View {
         let users = library.apps(using: profile)
         for app in users { library.use(false, profileOf: app) }
         withAnimation(Motion.glide) { profiles.remove(profile) }
-        gone = Gone(text: "The profile for \(profile.name) is gone") {
+        gone = Gone(text: String(format: String(localized: "The profile for %@ is gone"), profile.name)) {
             profiles.bringBack(profile)
             for app in users { library.set(app.options, for: app) }
         }
@@ -203,10 +211,12 @@ struct AccountPage: View {
         if !made.isEmpty {
             // Chosen for this app on purpose, so there is nothing left to ask.
             library.use(true, profileOf: app, appID: made)
-            gone = Gone(text: "\(app.shownName) uses the App ID of \(account.name(of: made) ?? "another app")", isGood: true)
+            gone = Gone(text: String(format: String(localized: "%@ uses the App ID of %@"),
+                                     app.shownName, account.name(of: made) ?? String(localized: "another app")), isGood: true)
             return
         }
-        gone = Gone(text: "\(app.shownName) has its profile", isGood: true, button: "Use it") { library.use(true, profileOf: app) }
+        gone = Gone(text: String(format: String(localized: "%@ has its profile"), app.shownName),
+                    isGood: true, button: String(localized: "Use it")) { library.use(true, profileOf: app) }
     }
 }
 
@@ -217,9 +227,11 @@ private struct AppIDsPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text(!account.isKnown ? "Only a new App ID uses one of your \(AppleAccount.limit) weekly slots. Apple hasn't said how many you have left yet" : account.hasLimit
-                ? "Only a new App ID uses one of your \(AppleAccount.limit) weekly slots. You have \(account.left) left. Reusing an App ID already on your account costs nothing, and installing without Use profile App ID costs nothing too"
-                : "Only a new App ID uses a slot, and your paid account has no weekly limit. You can reuse one of these for another app in its Install options, or install without Use profile App ID")
+            Text(!account.isKnown
+                 ? String(format: String(localized: "Only a new App ID uses one of your %lld weekly slots. Apple hasn't said how many you have left yet"), AppleAccount.limit)
+                 : account.hasLimit
+                 ? String(format: String(localized: "Only a new App ID uses one of your %lld weekly slots. You have %lld left. Reusing an App ID already on your account costs nothing, and installing without Use profile App ID costs nothing too"), AppleAccount.limit, account.left)
+                 : String(localized: "Only a new App ID uses a slot, and your paid account has no weekly limit. You can reuse one of these for another app in its Install options, or install without Use profile App ID"))
                 .style(.line, Palette.quiet)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 18)
@@ -230,6 +242,6 @@ private struct AppIDsPage: View {
             }
         }
         .padding(.top, 4)
-        .page("App IDs")
+        .page(String(localized: "App IDs"))
     }
 }

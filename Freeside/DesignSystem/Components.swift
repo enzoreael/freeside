@@ -443,7 +443,8 @@ struct CompatibilityRow: View {
     let supported: Bool
 
     var body: some View {
-        StatusRow(icon: "phone", title: "Compatibility", value: "iOS \(version)",
+        StatusRow(icon: "phone", title: String(localized: "Compatibility"),
+                  value: String(format: String(localized: "iOS %@"), version),
                   color: supported ? Palette.good : Palette.fail, sign: supported ? .check : .failed)
             .accessibilityValue("iOS \(version) \(supported ? "supported" : "not supported")")
     }

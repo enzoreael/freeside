@@ -44,10 +44,13 @@ struct LogsView: View {
         .fadesIntoPage(.bottom)
         .background(Palette.page, ignoresSafeAreaEdges: .all)
         .overlay {
-            if log.lines.isEmpty { Nothing(icon: "logs", title: "Nothing here yet", text: "Everything Freeside does shows up here") }
-            else if shown.isEmpty {
-                Nothing(icon: "check", title: "No problems", text: "Everything went fine",
-                        button: ("Show everything", { withAnimation(Motion.glide) { onlyProblems = false } }))
+            if log.lines.isEmpty {
+                Nothing(icon: "logs", title: String(localized: "Nothing here yet"),
+                        text: String(localized: "Everything Freeside does shows up here"))
+            } else if shown.isEmpty {
+                Nothing(icon: "check", title: String(localized: "No problems"),
+                        text: String(localized: "Everything went fine"),
+                        button: (String(localized: "Show everything"), { withAnimation(Motion.glide) { onlyProblems = false } }))
             }
         }
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
@@ -70,7 +73,7 @@ struct LogsView: View {
                         UIPasteboard.general.string = log.exportText
                         copies += 1
                     } label: { Icon(hasCopied ? "check" : "copy") }
-                        .accessibilityLabel(hasCopied ? "Copied full log" : "Copy full log")
+                        .accessibilityLabel(hasCopied ? String(localized: "Copied full log") : String(localized: "Copy full log"))
                     ShareLink(item: log.exportText) { Icon("share") }.accessibilityLabel("Share full log")
                     Button {
                         popup = .clearLog { withAnimation(Motion.glide) { log.clear() } }
@@ -101,9 +104,9 @@ struct LogLines: View {
         guard let start = lines.firstIndex(where: { $0.id == command.id }) else { return nil }
         let part = lines[(start + 1)...].prefix { $0.level != .command }
         if part.isEmpty { return nil }
-        if part.contains(where: { $0.level == .error }) { return ("failed", Palette.fail, "Had errors") }
-        if part.contains(where: { $0.level == .warning }) { return ("warning", Palette.warn, "Had warnings") }
-        return ("check", Palette.good, "Went fine")
+        if part.contains(where: { $0.level == .error }) { return ("failed", Palette.fail, String(localized: "Had errors")) }
+        if part.contains(where: { $0.level == .warning }) { return ("warning", Palette.warn, String(localized: "Had warnings")) }
+        return ("check", Palette.good, String(localized: "Went fine"))
     }
 
     var body: some View {

@@ -1,7 +1,18 @@
 import SwiftUI
 
 struct AppsView: View {
-    enum Shelf: String, CaseIterable { case installed = "Installed", saved = "Not installed", updates = "Updates" }
+    enum Shelf: String, CaseIterable {
+        case installed = "Installed", saved = "Not installed", updates = "Updates"
+
+        /// What the shelf is called on screen. The raw value stays the ID it is kept under.
+        var title: String {
+            switch self {
+            case .installed: String(localized: "Installed")
+            case .saved: String(localized: "Not installed")
+            case .updates: String(localized: "Updates")
+            }
+        }
+    }
 
     /// Which kind of installed app to show.
     enum Filter: String, CaseIterable {
@@ -10,6 +21,17 @@ struct AppsView: View {
         case freeside = "Freesided"
         case all = "All apps"
         case other = "App Store and system"
+
+        /// What the filter is called on screen. The raw value stays the ID it is kept under.
+        var title: String {
+            switch self {
+            case .sideloadedBoth: String(localized: "Sideloaded & Freesided")
+            case .sideloaded: String(localized: "Sideloaded")
+            case .freeside: String(localized: "Freesided")
+            case .all: String(localized: "All apps")
+            case .other: String(localized: "App Store and system")
+            }
+        }
 
         /// What the page opens with. The icon is only steel when something else is chosen.
         static let start = Filter.sideloadedBoth
@@ -70,9 +92,9 @@ struct AppsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if canSearch { SearchBar(prompt: "Search your apps", text: $search) }
+            if canSearch { SearchBar(prompt: String(localized: "Search your apps"), text: $search) }
             Picker("Show", selection: Bindable(library).shelf) {
-                ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue) }
+                ForEach(Shelf.allCases, id: \.self) { Text($0.title) }
             }
             .pickerStyle(.segmented)
             .controlSize(.large)
@@ -81,7 +103,7 @@ struct AppsView: View {
                 HStack {
                     Text("\(apps.count) updates").style(.label, Palette.quiet)
                     Spacer()
-                    Pill(title: "Update all", loud: true) { show(.updateAll) }
+                    Pill(title: String(localized: "Update all"), loud: true) { show(.updateAll) }
                 }
                 .padding(.leading, 18)
             }
@@ -92,7 +114,7 @@ struct AppsView: View {
             }
         }
         .padding(.top, 8)
-        .page("Apps", isTab: true)
+        .page(String(localized: "Apps"), isTab: true)
         .refreshable {
             await library.reload()
             await sources.refresh()
@@ -118,13 +140,13 @@ struct AppsView: View {
                     if canFilter {
                         Menu {
                             Picker("Filter", selection: $filter.animation(Motion.glide)) {
-                                ForEach(Filter.allCases, id: \.self) { Label($0.rawValue, image: "Icons/\($0.icon)") }
+                                ForEach(Filter.allCases, id: \.self) { Label($0.title, image: "Icons/\($0.icon)") }
                             }
                         } label: {
                             Icon("filter").foregroundStyle(filter == .start ? Palette.ink : Palette.steel)
                         }
                         .accessibilityLabel("Filter")
-                        .accessibilityValue(filter.rawValue)
+                        .accessibilityValue(filter.title)
                     }
                     if !library.installed.isEmpty {
                         Button { show(.refreshAll) } label: { Icon("refresh") }.accessibilityLabel("Refresh all")
@@ -150,7 +172,8 @@ struct AppsView: View {
                 log.add("Uninstalled \(app.shownName)")
             } else {
                 log.add("Couldn't uninstall \(app.shownName)", .error)
-                popup = .problem("Couldn't uninstall \(app.shownName)", Problem.accessFailed.text)
+                popup = .problem(String(format: String(localized: "Couldn't uninstall %@"), app.shownName),
+                                 Problem.accessFailed.text)
             }
         }
     }
@@ -171,32 +194,44 @@ struct AppsView: View {
         Button { UIPasteboard.general.string = app.shownBundle } label: { Label("Copy Bundle ID", image: "Icons/copy") }
         if !app.isFreeside {
             Button(role: .destructive) { askToRemove(app) } label: {
-                Label(app.isInstalled ? "Uninstall" : "Delete from library", image: "Icons/trash")
+                Label(app.isInstalled ? String(localized: "Uninstall") : String(localized: "Delete from library"),
+                      image: "Icons/trash")
             }
         }
     }
 
     private var nothing: Nothing {
-        if canSearch, !search.isEmpty { return Nothing(icon: "search", title: "Nothing found", text: "Try another name or bundle ID") }
+        if canSearch, !search.isEmpty {
+            return Nothing(icon: "search", title: String(localized: "Nothing found"),
+                           text: String(localized: "Try another name or bundle ID"))
+        }
         // Only blame the filter when it really hides something.
         if canFilter, !(shelf == .updates ? library.updates : library.installed).isEmpty {
             let (title, text) = switch filter {
-            case .sideloadedBoth, .sideloaded: ("No sideloaded apps", "Apps you sideload show up here")
-            case .freeside: ("No Freesided apps", "Apps you install with Freeside show up here")
-            case .all, .other: ("Nothing here", "None of your apps match this filter")
+            case .sideloadedBoth, .sideloaded:
+                (String(localized: "No sideloaded apps"), String(localized: "Apps you sideload show up here"))
+            case .freeside:
+                (String(localized: "No Freesided apps"), String(localized: "Apps you install with Freeside show up here"))
+            case .all, .other:
+                (String(localized: "Nothing here"), String(localized: "None of your apps match this filter"))
             }
             return Nothing(
                 icon: "filter", title: title, text: text,
-                button: ("Show all apps", { withAnimation(Motion.glide) { filter = .all } })
+                button: (String(localized: "Show all apps"), { withAnimation(Motion.glide) { filter = .all } })
             )
         }
         return switch shelf {
         case .installed:
-            Nothing(icon: "apps", title: "No apps yet", text: "Install one and it shows up here", button: ("Add an IPA", { show(.file) }))
+            Nothing(icon: "apps", title: String(localized: "No apps yet"),
+                    text: String(localized: "Install one and it shows up here"),
+                    button: (String(localized: "Add an IPA"), { show(.file) }))
         case .saved:
-            Nothing(icon: "folder", title: "Your library is empty", text: "Share an IPA to Freeside and it shows up here", button: ("Add an IPA", { show(.file) }))
+            Nothing(icon: "folder", title: String(localized: "Your library is empty"),
+                    text: String(localized: "Share an IPA to Freeside and it shows up here"),
+                    button: (String(localized: "Add an IPA"), { show(.file) }))
         case .updates:
-            Nothing(icon: "check", title: "You're all caught up", text: "New versions of your apps show up here")
+            Nothing(icon: "check", title: String(localized: "You're all caught up"),
+                    text: String(localized: "New versions of your apps show up here"))
         }
     }
 
@@ -204,12 +239,12 @@ struct AppsView: View {
     private func row(_ app: AppItem) -> some View {
         switch shelf {
         case .saved:
-            SwipeCard(id: app.id, open: $open, actionTitle: "Delete") { remove(app) } content: { card(app) }
+            SwipeCard(id: app.id, open: $open, actionTitle: String(localized: "Delete")) { remove(app) } content: { card(app) }
         case .installed:
             if app.isFreeside {
                 card(app)
             } else {
-                SwipeCard(id: app.id, open: $open, actionTitle: "Uninstall") { remove(app) } content: { card(app) }
+                SwipeCard(id: app.id, open: $open, actionTitle: String(localized: "Uninstall")) { remove(app) } content: { card(app) }
             }
         case .updates:
             card(app)
@@ -240,8 +275,8 @@ struct AppsView: View {
             // A button only stands where something needs doing.
             switch shelf {
             case .installed where app.update == nil: EmptyView()
-            case .saved: Pill(title: "Install") { show(.run(app, .install)) }
-            case .installed, .updates: Pill(title: "Update") { show(.run(app, .update)) }
+            case .saved: Pill(title: String(localized: "Install")) { show(.run(app, .install)) }
+            case .installed, .updates: Pill(title: String(localized: "Update")) { show(.run(app, .update)) }
             }
         }
         .padding(.leading, 14)

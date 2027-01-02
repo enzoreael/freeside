@@ -24,19 +24,20 @@ struct HomeView: View {
                     }
 
                     GroupCard(isGlass: true) {
-                        StatusRow(icon: "access", title: "Device Access", value: device.verificationTitle,
+                        StatusRow(icon: "access", title: String(localized: "Device Access"), value: device.verificationTitle,
                                   color: device.verificationColor, sign: device.verificationSign)
                         CompatibilityRow(version: device.osVersion, supported: device.isOSVersionSupported)
-                        StatusRow(icon: "verified", title: "Profile", value: device.profileTitle,
+                        StatusRow(icon: "verified", title: String(localized: "Profile"), value: device.profileTitle,
                                   color: device.profileColor, sign: device.profileSign)
                         Button { showsSigning = true } label: {
-                            StatusRow(icon: "key", title: "Signing", value: signing.title, color: signing.color,
+                            StatusRow(icon: "key", title: String(localized: "Signing"), value: signing.title, color: signing.color,
                                       sign: signing.ready ? .check : .more)
                                 .contentShape(.rect)
                         }
                         .buttonStyle(Pressable())
                         .accessibilityHint("Opens your certificate and profile")
-                        StatusRow(icon: "developer", title: "Developer Mode", value: "On", color: Palette.good, sign: .check)
+                        StatusRow(icon: "developer", title: String(localized: "Developer Mode"),
+                                  value: String(localized: "On"), color: Palette.good, sign: .check)
                     }
                     .environment(\.rowHeight, 45)
                     .padding(.top, message == nil ? 14 : 12)
@@ -55,7 +56,7 @@ struct HomeView: View {
                             }
                         }, openSigning: { showsSigning = true }, signingReady: signing.ready).padding(.top, 12)
                         if waiting != nil {
-                            QuietButton(title: "Only start device access") {
+                            QuietButton(title: String(localized: "Only start device access")) {
                                 library.waiting = nil
                                 show(.verify)
                             }
@@ -91,20 +92,28 @@ struct HomeView: View {
     private var waiting: (app: AppItem, job: Job, title: String)? {
         guard signing.ready, device.verification == .needsVerification || device.verification == .failed,
               let app = library.waitingApp, let job = library.waiting?.job else { return nil }
-        return (app, job, "Start and \(job.rawValue.lowercased())")
+        return (app, job, String(format: String(localized: "Start and %@"), job.verb))
     }
 
     /// The one thing worth saying right now. Nothing when all is well.
     private var message: (text: String, color: Color, icon: String)? {
-        if !device.isOSVersionSupported { return ("Freeside needs \(Device.supportedRange)", Palette.fail, "warning") }
+        if !device.isOSVersionSupported {
+            return (String(format: String(localized: "Freeside needs %@"), Device.supportedRange), Palette.fail, "warning")
+        }
         if let container { return (container.notice, Palette.warn, "warning") }
-        if device.expiryNeedsReboot, device.isRunning { return ("Restart your iPhone once to finish", Palette.warn, "warning") }
-        if !signing.ready { return ("Add your certificate to get started", Palette.lightSteel, "info") }
-        if let waiting { return ("\(waiting.app.shownName) is waiting to be \(waiting.job == .update ? "updated" : "installed")", Palette.lightSteel, "info") }
+        if device.expiryNeedsReboot, device.isRunning {
+            return (String(localized: "Restart your iPhone once to finish"), Palette.warn, "warning")
+        }
+        if !signing.ready { return (String(localized: "Add your certificate to get started"), Palette.lightSteel, "info") }
+        if let waiting {
+            let what = waiting.job == .update ? String(localized: "updated") : String(localized: "installed")
+            let line = String(format: String(localized: "%@ is waiting to be %@"), waiting.app.shownName, what)
+            return (line, Palette.lightSteel, "info")
+        }
         return switch device.verification {
-        case .failed: ("Device access couldn't start", Palette.fail, "warning")
-        case .needsVerification: ("Device access isn't running", Palette.warn, "warning")
-        case .needsRestart: ("Restart your iPhone once to finish", Palette.warn, "warning")
+        case .failed: (String(localized: "Device access couldn't start"), Palette.fail, "warning")
+        case .needsVerification: (String(localized: "Device access isn't running"), Palette.warn, "warning")
+        case .needsRestart: (String(localized: "Restart your iPhone once to finish"), Palette.warn, "warning")
         case .ready, .running: nil
         }
     }
@@ -117,7 +126,7 @@ struct HomeView: View {
                 log.add("$ respring", .command)
                 log.add("restarting the Home Screen")
                 device.respring()
-            } label: { utility("Respring", "Restarts the Home Screen", icon: "refresh", color: Palette.ink) }
+            } label: { utility(String(localized: "Respring"), String(localized: "Restarts the Home Screen"), icon: "refresh", color: Palette.ink) }
             Button {
                 popup = .panic {
                     log.add("$ panic", .command)
@@ -128,7 +137,7 @@ struct HomeView: View {
                         else { log.add("the panic request was refused", .error) }
                     }
                 }
-            } label: { utility("Panic", "Restarts your iPhone", icon: "warning", color: Palette.fail) }
+            } label: { utility(String(localized: "Panic"), String(localized: "Restarts your iPhone"), icon: "warning", color: Palette.fail) }
         }
         .buttonStyle(Pressable())
         .popup($popup)
@@ -169,7 +178,7 @@ struct HomeView: View {
         .buttonStyle(Pressable())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Logs")
-        .accessibilityValue(log.lines.last?.message ?? "Nothing here yet")
+        .accessibilityValue(log.lines.last?.message ?? String(localized: "Nothing here yet"))
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -203,14 +212,14 @@ private struct AccessButton: View {
     }
 
     private var title: String {
-        if restarting { return "Restarting" }
+        if restarting { return String(localized: "Restarting") }
         return switch look {
-        case .start: waiting?.title ?? "Start Device Access"
-        case .starting: "Starting"
-        case .ready: "Ready"
-        case .restart: "Restart iPhone"
-        case .failed: waiting?.title ?? "Try Again"
-        case .signing: "Set Up Signing"
+        case .start: waiting?.title ?? String(localized: "Start Device Access")
+        case .starting: String(localized: "Starting")
+        case .ready: String(localized: "Ready")
+        case .restart: String(localized: "Restart iPhone")
+        case .failed: waiting?.title ?? String(localized: "Try Again")
+        case .signing: String(localized: "Set Up Signing")
         }
     }
 

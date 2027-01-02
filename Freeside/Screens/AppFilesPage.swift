@@ -186,9 +186,9 @@ nonisolated enum AppFiles {
         let fm = FileManager.default
         var isDir: ObjCBool = false
         guard fm.fileExists(atPath: directory.path, isDirectory: &isDir) else {
-            return Listing(entries: [], error: "This folder is not there anymore")
+            return Listing(entries: [], error: String(localized: "This folder is not there anymore"))
         }
-        guard isDir.boolValue else { return Listing(entries: [], error: "Not a folder") }
+        guard isDir.boolValue else { return Listing(entries: [], error: String(localized: "Not a folder")) }
         let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
         do {
             let urls = try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])
@@ -210,7 +210,8 @@ nonisolated enum AppFiles {
             }
             return Listing(entries: entries, error: nil)
         } catch {
-            return Listing(entries: [], error: "Couldn't read this folder: \(error.localizedDescription)")
+            let error = String(format: String(localized: "Couldn't read this folder: %@"), error.localizedDescription)
+            return Listing(entries: [], error: error)
         }
     }
 
@@ -639,35 +640,40 @@ struct AppFilesPage: View {
         VStack(spacing: 22) {
             if !device.hasDeviceAccess {
                 VStack(spacing: 10) {
-                    Note(icon: "access", color: Palette.steel, text: "Start Device Access to see and clear the files in another app")
+                    Note(icon: "access", color: Palette.steel, text: String(localized: "Start Device Access to see and clear the files in another app"))
                         .padding(.horizontal, 18)
-                    Pill(title: "Start Device Access", icon: "access", wide: true, loud: true) {
+                    Pill(title: String(localized: "Start Device Access"), icon: "access", wide: true, loud: true) {
                         show(SigningIdentityStatus.current().ready ? .verify : .signing)
                     }
                 }
             }
 
-            GroupCard(title: "App Data") {
+            GroupCard(title: String(localized: "App Data")) {
                 if let dataURL {
                     NavigationLink {
-                        AppFolderPage(appName: app.shownName, root: dataURL, title: "App Data")
+                        AppFolderPage(appName: app.shownName, root: dataURL, title: String(localized: "App Data"))
                     } label: {
-                        Row(icon: "folder", title: "Browse files", line: dataSize.map { AppFiles.sizeText($0) } ?? "Loading…") { Chevron() }
+                        let line = dataSize.map { AppFiles.sizeText($0) } ?? String(localized: "Loading…")
+                        Row(icon: "folder", title: String(localized: "Browse files"), line: line) { Chevron() }
                     }
                     .buttonStyle(Pressable())
                 } else if isLoading && device.hasDeviceAccess {
-                    Row(icon: "folder", title: "Looking for app data…") { ProgressView().controlSize(.small) }
+                    Row(icon: "folder", title: String(localized: "Looking for app data…")) { ProgressView().controlSize(.small) }
                 } else {
-                    Row(icon: "folder", title: "App data", line: device.hasDeviceAccess ? "No data folder found" : "Starts with Device Access") { EmptyView() }
+                    let line = device.hasDeviceAccess ? String(localized: "No data folder found")
+                                                      : String(localized: "Starts with Device Access")
+                    Row(icon: "folder", title: String(localized: "App data"), line: line) { EmptyView() }
                 }
             }
 
             if let bundleURL {
-                GroupCard(title: "App Bundle") {
+                GroupCard(title: String(localized: "App Bundle")) {
                     NavigationLink {
-                        AppFolderPage(appName: app.shownName, root: bundleURL, title: "App Bundle", readOnly: true)
+                        AppFolderPage(appName: app.shownName, root: bundleURL, title: String(localized: "App Bundle"),
+                                      readOnly: true)
                     } label: {
-                        Row(icon: "folder", title: "Browse bundle", line: "Read only") { Chevron() }
+                        Row(icon: "folder", title: String(localized: "Browse bundle"),
+                            line: String(localized: "Read only")) { Chevron() }
                     }
                     .buttonStyle(Pressable())
                 }
@@ -675,7 +681,7 @@ struct AppFilesPage: View {
 
         }
         .padding(.top, 8)
-        .page("Files")
+        .page(String(localized: "Files"))
         .task(id: reloads) { await load() }
         .onChange(of: device.verification) { _, _ in Task { await load() } }
     }
@@ -744,9 +750,9 @@ struct AppFolderPage: View {
         VStack(alignment: .leading, spacing: 14) {
             if !device.hasDeviceAccess {
                 VStack(spacing: 10) {
-                    Note(icon: "access", color: Palette.steel, text: "Start Device Access to see the files in another app")
+                    Note(icon: "access", color: Palette.steel, text: String(localized: "Start Device Access to see the files in another app"))
                         .padding(.horizontal, 18)
-                    Pill(title: "Start Device Access", icon: "access", wide: true, loud: true) {
+                    Pill(title: String(localized: "Start Device Access"), icon: "access", wide: true, loud: true) {
                         show(SigningIdentityStatus.current().ready ? .verify : .signing)
                     }
                 }
@@ -759,12 +765,14 @@ struct AppFolderPage: View {
                         .padding(.horizontal, 18)
                 }
                 if entries.count > 12 {
-                    SearchBar(prompt: "Search this folder", text: $search)
+                    SearchBar(prompt: String(localized: "Search this folder"), text: $search)
                 }
                 if shownEntries.isEmpty && !isLoading {
-                    Nothing(icon: "folder", title: entries.isEmpty ? "This folder is empty" : "Nothing matches",
-                            text: entries.isEmpty ? (readOnly ? "Nothing to show here" : "Nothing is saved here right now") : "Try another name")
-                        .padding(.top, 30)
+                    let title = entries.isEmpty ? String(localized: "This folder is empty") : String(localized: "Nothing matches")
+                    let text = entries.isEmpty
+                        ? (readOnly ? String(localized: "Nothing to show here") : String(localized: "Nothing is saved here right now"))
+                        : String(localized: "Try another name")
+                    Nothing(icon: "folder", title: title, text: text).padding(.top, 30)
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(shownEntries) { entry in
@@ -837,7 +845,7 @@ struct AppFolderPage: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(Pressable())
-                .accessibilityLabel("Delete \(entry.name)")
+                .accessibilityLabel(String(format: String(localized: "Delete %@"), entry.name))
                 .padding(.trailing, 8)
             }
         }
@@ -862,7 +870,7 @@ struct AppFolderPage: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.name).style(.row).lineLimit(1).truncationMode(.middle)
-                Text(entry.isDirectory ? "Folder" : entry.sizeText).style(.line, Palette.quiet).lineLimit(1)
+                Text(entry.isDirectory ? String(localized: "Folder") : entry.sizeText).style(.line, Palette.quiet).lineLimit(1)
             }
             Spacer(minLength: 8)
             if entry.isDirectory { Chevron() }
@@ -880,11 +888,12 @@ struct AppFolderPage: View {
         popup = Popup(
             icon: "trash",
             color: Palette.fail,
-            title: "Delete \(entry.name)?",
-            text: entry.isDirectory ? "This folder and everything inside it is removed permanently"
-                                    : "This file is removed permanently",
+            title: String(format: String(localized: "Delete %@?"), entry.name),
+            text: entry.isDirectory
+                ? String(localized: "This folder and everything inside it is removed permanently")
+                : String(localized: "This file is removed permanently"),
             detail: entry.url.path,
-            choices: [.init(title: "Delete", icon: "trash", look: .danger) { delete(entry) }]
+            choices: [.init(title: String(localized: "Delete"), icon: "trash", look: .danger) { delete(entry) }]
         )
     }
 
@@ -893,10 +902,10 @@ struct AppFolderPage: View {
             let error = await AppFiles.delete(entry.url)
             if let error {
                 log.add("Couldn't delete \(entry.name): \(error)", .error)
-                popup = .problem("Couldn't delete \(entry.name)", error)
+                popup = .problem(String(format: String(localized: "Couldn't delete %@"), entry.name), error)
             } else {
                 log.add("Deleted \(entry.name) from \(appName)")
-                gone = Gone(text: "\(entry.name) is deleted", isGood: true)
+                gone = Gone(text: String(format: String(localized: "%@ is deleted"), entry.name), isGood: true)
                 await load()
             }
         }
@@ -944,7 +953,8 @@ private struct FilePreviewSheet: View {
                             .scaledToFit()
                             .clipShape(.rect(cornerRadius: 18, style: .continuous))
                             .hairline(18)
-                        Text("\(info.width) × \(info.height) px · \(entry.sizeText)").style(.line, Palette.quiet)
+                        Text(String(format: String(localized: "%lld × %lld px · %@"),
+                                    info.width, info.height, entry.sizeText)).style(.line, Palette.quiet)
                     case .text(let text, let truncated):
                         VStack(alignment: .leading, spacing: 8) {
                             Text(text)
@@ -959,7 +969,7 @@ private struct FilePreviewSheet: View {
                         .padding(16)
                         .onCard()
                     case .other:
-                        Nothing(icon: "folder", title: entry.name, text: "No preview for this kind of file")
+                        Nothing(icon: "folder", title: entry.name, text: String(localized: "No preview for this kind of file"))
                             .padding(.top, 60)
                     case .none:
                         ProgressView().padding(.top, 80)

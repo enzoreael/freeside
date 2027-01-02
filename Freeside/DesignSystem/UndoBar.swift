@@ -6,7 +6,7 @@ struct Gone: Identifiable {
     let text: String
     /// Something was added, so a green check stands in front.
     var isGood = false
-    var button = "Undo"
+    var button = String(localized: "Undo")
     /// Nil when there is nothing to take back.
     var action: (() -> Void)?
 }
@@ -58,7 +58,10 @@ private struct UndoBar: ViewModifier {
             .sensoryFeedback(.success, trigger: gone?.id) { _, new in new != nil && gone?.isGood == true }
             .task(id: gone?.id) {
                 guard let gone else { return }
-                AccessibilityNotification.Announcement(gone.action == nil ? gone.text : "\(gone.text). \(gone.button)").post()
+                let spoken = gone.action == nil
+                    ? gone.text
+                    : String(format: String(localized: "%@. %@"), gone.text, gone.button)
+                AccessibilityNotification.Announcement(spoken).post()
                 try? await Task.sleep(for: .seconds(isSpoken ? 15 : 6))
                 if !Task.isCancelled { withAnimation(Motion.glide) { forget() } }
             }

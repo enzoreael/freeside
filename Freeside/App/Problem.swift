@@ -22,48 +22,48 @@ enum Problem: String, CaseIterable, Hashable {
 
         var title: String {
             switch self {
-            case .signing: "Open Signing"
-            case .options: "Install options"
-            case .access: "Start Device Access"
-            case .restart: "Restart iPhone"
-            case .account: "Use another Apple ID"
-            case .terms: "Open Apple's website"
-            case .signIn: "Sign in again"
-            case .pair: "Pair your iPhone"
-            case .taken: "Update anyway"
+            case .signing: String(localized: "Open Signing")
+            case .options: String(localized: "Install options")
+            case .access: String(localized: "Start Device Access")
+            case .restart: String(localized: "Restart iPhone")
+            case .account: String(localized: "Use another Apple ID")
+            case .terms: String(localized: "Open Apple's website")
+            case .signIn: String(localized: "Sign in again")
+            case .pair: String(localized: "Pair your iPhone")
+            case .taken: String(localized: "Update anyway")
             }
         }
     }
 
     var text: String {
         switch self {
-        case .certificateExpired: "Your certificate has expired so add a new one"
-        case .certificateRevoked: "Apple turned off your certificate so add a new one"
-        case .certificatePassword: "The password of your certificate is wrong so add it again"
-        case .certificateLimit: "Apple has no certificate slots left for this Apple ID so remove an old certificate on its website first"
-        case .profileExpired: "Your profile has expired so add a new one"
-        case .profileMismatch: "Your profile is for another app so turn on Use profile App ID"
-        case .bundleInUse: "Freeside couldn't replace the app with this Bundle ID and keep its data so free up some space and try again or change the Bundle ID"
-        case .signingMissing: "This Freeside build has no certificate to sign with so add one first"
-        case .brokenFile: "This IPA is damaged, incomplete, or the download didn't return an IPA. Try another copy or source"
-        case .needsNewerSystem: "It was made for a newer iOS so turn on Allow older iOS"
-        case .otherDevices: "It was made for other devices so turn on Allow any device"
-        case .noSpace: "Your iPhone is full so free up some space first"
-        case .offline: "You're offline so check your internet first"
-        case .tookTooLong: "It took too long so keep Freeside open and try again"
-        case .accessStopped: "Device access stopped so start it again first"
-        case .accessFailed: "This happens now and then so just try again"
-        case .accessKeepsFailing: "Restart your iPhone first and then try again"
-        case .deviceNotSupported: "Freeside doesn't have the files for this iPhone yet so try again later"
-        case .otherAppleID: "Your certificate belongs to another Apple ID so sign in with that one"
-        case .appLimit: "You have no App IDs left this week so try again in a few days"
-        case .appleTerms: "Apple has new terms so accept them on its website first"
-        case .signedOut: "Apple signed you out so sign in again"
-        case .appIDTaken: "This App ID belongs to someone else so choose another one"
-        case .unknownIPhone: "Apple needs to know which iPhone it's for so pair it first"
-        case .takenID: "You installed it with another certificate so Freeside has to replace it"
-        case .appleBusy: "Apple can't be reached right now so try again in a bit"
-        case .unknown: "Something unexpected happened and the log has the details"
+        case .certificateExpired: String(localized: "Your certificate has expired so add a new one")
+        case .certificateRevoked: String(localized: "Apple turned off your certificate so add a new one")
+        case .certificatePassword: String(localized: "The password of your certificate is wrong so add it again")
+        case .certificateLimit: String(localized: "Apple has no certificate slots left for this Apple ID so remove an old certificate on its website first")
+        case .profileExpired: String(localized: "Your profile has expired so add a new one")
+        case .profileMismatch: String(localized: "Your profile is for another app so turn on Use profile App ID")
+        case .bundleInUse: String(localized: "Freeside couldn't replace the app with this Bundle ID and keep its data so free up some space and try again or change the Bundle ID")
+        case .signingMissing: String(localized: "This Freeside build has no certificate to sign with so add one first")
+        case .brokenFile: String(localized: "This IPA is damaged, incomplete, or the download didn't return an IPA. Try another copy or source")
+        case .needsNewerSystem: String(localized: "It was made for a newer iOS so turn on Allow older iOS")
+        case .otherDevices: String(localized: "It was made for other devices so turn on Allow any device")
+        case .noSpace: String(localized: "Your iPhone is full so free up some space first")
+        case .offline: String(localized: "You're offline so check your internet first")
+        case .tookTooLong: String(localized: "It took too long so keep Freeside open and try again")
+        case .accessStopped: String(localized: "Device access stopped so start it again first")
+        case .accessFailed: String(localized: "This happens now and then so just try again")
+        case .accessKeepsFailing: String(localized: "Restart your iPhone first and then try again")
+        case .deviceNotSupported: String(localized: "Freeside doesn't have the files for this iPhone yet so try again later")
+        case .otherAppleID: String(localized: "Your certificate belongs to another Apple ID so sign in with that one")
+        case .appLimit: String(localized: "You have no App IDs left this week so try again in a few days")
+        case .appleTerms: String(localized: "Apple has new terms so accept them on its website first")
+        case .signedOut: String(localized: "Apple signed you out so sign in again")
+        case .appIDTaken: String(localized: "This App ID belongs to someone else so choose another one")
+        case .unknownIPhone: String(localized: "Apple needs to know which iPhone it's for so pair it first")
+        case .takenID: String(localized: "You installed it with another certificate so Freeside has to replace it")
+        case .appleBusy: String(localized: "Apple can't be reached right now so try again in a bit")
+        case .unknown: String(localized: "Something unexpected happened and the log has the details")
         }
     }
 
@@ -237,31 +237,31 @@ enum SigningProblem: Hashable {
 
     var title: String {
         switch self {
-        case .notInstalled(let store): "\(store) isn't on this iPhone"
-        case .nothingCameBack: "No certificate came back"
-        case .unreadable: "That file can't be opened"
-        case .notSaved: "That couldn't be saved"
-        case .wrongCertificateFile: "That isn't a certificate"
-        case .wrongProfileFile: "That isn't a profile"
-        case .wrongPassword: "Wrong password so try again"
-        case .noKey: "That file has no key in it"
-        case .wrongKey: "That key belongs to another certificate"
-        case .expired: "That certificate has expired"
+        case .notInstalled(let store): String(format: String(localized: "%@ isn't on this iPhone"), store)
+        case .nothingCameBack: String(localized: "No certificate came back")
+        case .unreadable: String(localized: "That file can't be opened")
+        case .notSaved: String(localized: "That couldn't be saved")
+        case .wrongCertificateFile: String(localized: "That isn't a certificate")
+        case .wrongProfileFile: String(localized: "That isn't a profile")
+        case .wrongPassword: String(localized: "Wrong password so try again")
+        case .noKey: String(localized: "That file has no key in it")
+        case .wrongKey: String(localized: "That key belongs to another certificate")
+        case .expired: String(localized: "That certificate has expired")
         }
     }
 
     var text: String {
         switch self {
-        case .notInstalled: "Get your certificate from another app or pick the file yourself"
-        case .nothingCameBack: "Open the app and sign in there first. Then try again"
-        case .unreadable: "Save it to your iPhone in the Files app and pick it again"
-        case .notSaved: "Your iPhone may be full. Free up some space and try again"
-        case .wrongCertificateFile: "Pick a file that ends in .p12 or .pem or .key"
-        case .wrongProfileFile: "Pick a file that ends in .mobileprovision"
-        case .wrongPassword: "Check it where you exported the certificate and try again"
-        case .noKey: "Export it again together with its key"
-        case .wrongKey: "Pick the two files that came together"
-        case .expired: "Create a new one or pick another file"
+        case .notInstalled: String(localized: "Get your certificate from another app or pick the file yourself")
+        case .nothingCameBack: String(localized: "Open the app and sign in there first. Then try again")
+        case .unreadable: String(localized: "Save it to your iPhone in the Files app and pick it again")
+        case .notSaved: String(localized: "Your iPhone may be full. Free up some space and try again")
+        case .wrongCertificateFile: String(localized: "Pick a file that ends in .p12 or .pem or .key")
+        case .wrongProfileFile: String(localized: "Pick a file that ends in .mobileprovision")
+        case .wrongPassword: String(localized: "Check it where you exported the certificate and try again")
+        case .noKey: String(localized: "Export it again together with its key")
+        case .wrongKey: String(localized: "Pick the two files that came together")
+        case .expired: String(localized: "Create a new one or pick another file")
         }
     }
 }

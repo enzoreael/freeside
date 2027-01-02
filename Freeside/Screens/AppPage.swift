@@ -78,24 +78,24 @@ struct AppPage: View {
             news
             if app.isInstalled, app.update == nil,
                let saved = library.rememberedOptions(matching: app), saved.isChanged {
-                Note(icon: "check", color: Palette.steel, text: "Your install options are saved", more: saved.settingSummary)
+                Note(icon: "check", color: Palette.steel, text: String(localized: "Your install options are saved"), more: saved.settingSummary)
                     .padding(.horizontal, 18)
             }
 
-            GroupCard(title: "Info") {
-                if app.isInstalled { fact("apps", "Type", kind) }
-                if let developer { fact("developer", "Developer", developer) }
-                if !app.build.isEmpty, app.build != app.version { fact("version", "Build", app.build) }
-                if let released { fact("clock", "Released", released) }
-                if !app.isInstalled, let added = app.added { fact("calendar", "Added", added) }
-                if !app.isInstalled { fact("id", "Bundle ID", app.shownBundle, color: Palette.lightSteel, copies: true) }
+            GroupCard(title: String(localized: "Info")) {
+                if app.isInstalled { fact("apps", String(localized: "Type"), kind) }
+                if let developer { fact("developer", String(localized: "Developer"), developer) }
+                if !app.build.isEmpty, app.build != app.version { fact("version", String(localized: "Build"), app.build) }
+                if let released { fact("clock", String(localized: "Released"), released) }
+                if !app.isInstalled, let added = app.added { fact("calendar", String(localized: "Added"), added) }
+                if !app.isInstalled { fact("id", String(localized: "Bundle ID"), app.shownBundle, color: Palette.lightSteel, copies: true) }
             }
 
             if app.isInstalled { identity }
             if app.isInstalled, !isFreeside { filesCard }
 
             if !app.contents.isEmpty {
-                GroupCard(title: "Inside") {
+                GroupCard(title: String(localized: "Inside")) {
                     ForEach(app.contents, id: \.self) { fact($0.icon, $0.name, $0.kind) }
                 }
             }
@@ -110,23 +110,26 @@ struct AppPage: View {
     /// See the files an installed app saved, preview images and text, and clear its cache or all of its data.
     private var filesCard: some View {
         VStack(spacing: 10) {
-            GroupCard(title: "Files") {
+            GroupCard(title: String(localized: "Files")) {
                 NavigationLink { AppFilesPage(app: app) } label: {
-                    Row(icon: "folder", title: "View files", line: "App data and app bundle") { Chevron() }
+                    Row(icon: "folder", title: String(localized: "View files"),
+                        line: String(localized: "App data and app bundle")) { Chevron() }
                 }
                 .buttonStyle(Pressable())
                 Button { askClear(.cache) } label: {
-                    Row(icon: "trash", title: "Clear cache", line: "Images and temporary files") { EmptyView() }
+                    Row(icon: "trash", title: String(localized: "Clear cache"),
+                        line: String(localized: "Images and temporary files")) { EmptyView() }
                 }
                 .buttonStyle(Pressable())
                 Button { askClear(.data) } label: {
-                    Row(icon: "trash", iconColor: Palette.fail, title: "Clear all data", titleColor: Palette.fail,
-                        line: "Saved files, settings and login") { EmptyView() }
+                    Row(icon: "trash", iconColor: Palette.fail, title: String(localized: "Clear all data"),
+                        titleColor: Palette.fail,
+                        line: String(localized: "Saved files, settings and login")) { EmptyView() }
                 }
                 .buttonStyle(Pressable())
             }
             if !device.hasDeviceAccess {
-                Note(icon: "access", color: Palette.steel, text: "Device Access starts first")
+                Note(icon: "access", color: Palette.steel, text: String(localized: "Device Access starts first"))
                     .padding(.horizontal, 18)
             }
         }
@@ -142,11 +145,15 @@ struct AppPage: View {
             icon: "trash",
             color: isCache ? Palette.warn : Palette.fail,
             picture: (app.shownArt, app.shownName),
-            title: isCache ? "Clear cache of \(app.shownName)?" : "Clear all data of \(app.shownName)?",
-            text: isCache ? "The app is closed first. Cached images and temporary files are downloaded again when needed. Logins and saved data stay"
-                          : "The app is closed first. Everything the app saved is removed: files, images, settings, cache and login. The app stays installed",
+            title: isCache ? String(format: String(localized: "Clear cache of %@?"), app.shownName)
+                          : String(format: String(localized: "Clear all data of %@?"), app.shownName),
+            text: isCache ? String(localized: "The app is closed first. Cached images and temporary files are downloaded again when needed. Logins and saved data stay")
+                          : String(localized: "The app is closed first. Everything the app saved is removed: files, images, settings, cache and login. The app stays installed"),
             detail: app.shownBundle,
-            choices: [.init(title: isCache ? "Clear cache" : "Clear all data", icon: "trash", look: .danger) { clear(mode) }]
+            choices: [
+                .init(title: isCache ? String(localized: "Clear cache") : String(localized: "Clear all data"),
+                      icon: "trash", look: .danger) { clear(mode) }
+            ]
         )
     }
 
@@ -167,18 +174,28 @@ struct AppPage: View {
             let resolved = await AppFiles.resolve(bundleID: bundle)
             guard let container = resolved else {
                 log.add("Couldn't find the data folder of \(name)", .error)
-                popup = .problem("Couldn't clear \(isCache ? "cache" : "data")", "The app's data folder was not found")
+                popup = .problem(
+                    String(format: String(localized: "Couldn't clear %@"),
+                           isCache ? String(localized: "cache") : String(localized: "data")),
+                    String(localized: "The app's data folder was not found")
+                )
                 return
             }
             let result = await AppFiles.clear(mode, in: container, bundleID: bundle, appPath: appPath,
                                               teamID: teamID, signedAppID: signedAppID)
             if result.ok {
                 log.add("Cleared \(isCache ? "cache" : "data") of \(name)")
-                gone = Gone(text: "\(AppFiles.sizeText(result.freed)) cleared", isGood: true)
+                gone = Gone(text: String(format: String(localized: "%@ cleared"), AppFiles.sizeText(result.freed)), isGood: true)
             } else {
-                let message = result.firstError ?? (result.containerFound ? "Some files could not be removed" : "The app data folder is not there")
+                let message = result.firstError
+                    ?? (result.containerFound ? String(localized: "Some files could not be removed")
+                                              : String(localized: "The app data folder is not there"))
                 log.add("Couldn't clear \(isCache ? "cache" : "data") of \(name): \(message)", .error)
-                popup = .problem("Couldn't clear \(isCache ? "cache" : "data")", message)
+                popup = .problem(
+                    String(format: String(localized: "Couldn't clear %@"),
+                           isCache ? String(localized: "cache") : String(localized: "data")),
+                    message
+                )
             }
         }
     }
@@ -189,12 +206,15 @@ struct AppPage: View {
     /// When a profile expires is never shown. The user does not want that in Freeside.
     private var facts: [QuickFacts.Fact] {
         var facts: [QuickFacts.Fact] = []
-        if !app.version.isEmpty { facts.append(.init(label: "Version", value: app.version)) }
-        if let size = app.size ?? pendingUpdate?.size ?? known?.size { facts.append(.init(label: "Size", value: size)) }
+        if !app.version.isEmpty { facts.append(.init(label: String(localized: "Version"), value: app.version)) }
+        if let size = app.size ?? pendingUpdate?.size ?? known?.size {
+            facts.append(.init(label: String(localized: "Size"), value: size))
+        }
         if app.isInstalled, let added = app.added {
-            facts.append(.init(label: "Added", value: added))
+            facts.append(.init(label: String(localized: "Added"), value: added))
         } else if let minimum = app.minimum ?? pendingUpdate?.minimum ?? known?.minimum {
-            facts.append(.init(label: "Needs", value: "iOS \(minimum)"))
+            let needs = String(format: String(localized: "iOS %@"), minimum)
+            facts.append(.init(label: String(localized: "Needs"), value: needs))
         }
         return facts
     }
@@ -233,18 +253,20 @@ struct AppPage: View {
         let isUpdate = app.isInstalled && app.update != nil
         let text = (app.news ?? pendingUpdate?.news ?? known?.news ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if isUpdate || (!app.isInstalled && !text.isEmpty) {
-            GroupCard(title: "What's new") {
+            GroupCard(title: String(localized: "What's new")) {
                 VStack(alignment: .leading, spacing: 8) {
                     if let update = app.update, isUpdate {
                         HStack {
-                            Text("Version \(update)").style(.row).fontWeight(.medium)
+                            Text(String(format: String(localized: "Version %@"), update)).style(.row).fontWeight(.medium)
                             Spacer()
-                            Text("You have \(app.version)").style(.line, Palette.quiet)
+                            Text(String(format: String(localized: "You have %@"), app.version)).style(.line, Palette.quiet)
                         }
                     }
                     if !text.isEmpty { LongText(text: text) }
                     if isUpdate, let saved = library.rememberedOptions(matching: app) {
-                        Note(icon: "check", color: Palette.steel, text: "Your install options stay the same", more: saved.settingSummary)
+                        Note(icon: "check", color: Palette.steel,
+                             text: String(localized: "Your install options stay the same"),
+                             more: saved.settingSummary)
                     }
                 }
                 .padding(.horizontal, 18)
@@ -255,19 +277,21 @@ struct AppPage: View {
 
     private var identity: some View {
         VStack(spacing: 10) {
-            GroupCard(title: "Identity") {
-                fact("id", "Bundle ID", app.shownBundle, color: Palette.lightSteel, copies: true)
-                if app.signedAppIDMismatch { fact("key", "Signed as", app.signedAppIDShort, color: Palette.warn, copies: true) }
-                if !effectiveTeam.isEmpty { fact("developer", "Team ID", effectiveTeam, copies: true) }
-                if !profile.isEmpty { fact("verified", "Profile", profile, copies: true) }
+            GroupCard(title: String(localized: "Identity")) {
+                fact("id", String(localized: "Bundle ID"), app.shownBundle, color: Palette.lightSteel, copies: true)
+                if app.signedAppIDMismatch {
+                    fact("key", String(localized: "Signed as"), app.signedAppIDShort, color: Palette.warn, copies: true)
+                }
+                if !effectiveTeam.isEmpty { fact("developer", String(localized: "Team ID"), effectiveTeam, copies: true) }
+                if !profile.isEmpty { fact("verified", String(localized: "Profile"), profile, copies: true) }
             }
             if app.signedAppIDMismatch {
                 Note(icon: "warning", color: Palette.warn,
-                     text: "Now Playing and saved passwords may not work because the two IDs differ",
+                     text: String(localized: "Now Playing and saved passwords may not work because the two IDs differ"),
                      more: mismatchFix)
                     .padding(.horizontal, 18)
                 if let profile = profileForMismatch {
-                    Pill(title: "Use profile App ID and update", icon: "update", wide: true) {
+                    Pill(title: String(localized: "Use profile App ID and update"), icon: "update", wide: true) {
                         matchProfileAppID(profile)
                     }
                     .padding(.horizontal, 18)
@@ -296,16 +320,18 @@ struct AppPage: View {
     private var mismatchFix: String? {
         if isFreeside { return nil }
         if app.options.matchesProfileAppID {
-            return "Update it so its Bundle ID matches its Signed App ID"
+            return String(localized: "Update it so its Bundle ID matches its Signed App ID")
         }
         if profileForMismatch != nil {
-            return "Turn on Use profile App ID in Install options and update it so its Bundle ID matches"
+            return String(
+                localized: "Turn on Use profile App ID in Install options and update it so its Bundle ID matches"
+            )
         }
         let profileID = DeviceService.signingProfileAppID()
         if !profileID.isEmpty, !InstallOptions.profileMatches(bundle: app.bundle, profileID: profileID) {
-            return "Your profile is for another App ID so import a profile for this app"
+            return String(localized: "Your profile is for another App ID so import a profile for this app")
         }
-        return "Use profile App ID in Install options fixes this"
+        return String(localized: "Use profile App ID in Install options fixes this")
     }
 
     /// Turns on Use profile App ID for this app and runs the data-preserving
@@ -327,25 +353,29 @@ struct AppPage: View {
                 let match = matchingInstall
                 let incoming = app.shownVersion.isEmpty ? app.version : app.shownVersion
                 let isNewer = match.map { AppLibrary.isNewer(incoming, than: $0.version) } ?? false
-                let label = match == nil ? "Install" : isNewer ? "Update" : "Install again"
+                let label = match == nil ? String(localized: "Install")
+                    : isNewer ? String(localized: "Update") : String(localized: "Install again")
                 Pill(title: label, icon: isNewer ? "update" : "install", wide: true, loud: true) {
                     show(.run(app, isNewer ? .update : .install))
                 }
             } else if app.update != nil {
                 HStack(spacing: 10) {
-                    Pill(title: "Open", icon: "open", wide: true, action: open)
-                    Pill(title: "Update", icon: "update", wide: true, loud: true) { show(.run(app, .update)) }
+                    Pill(title: String(localized: "Open"), icon: "open", wide: true, action: open)
+                    Pill(title: String(localized: "Update"), icon: "update", wide: true, loud: true) { show(.run(app, .update)) }
                 }
             } else if app.needsAccess, !device.isRunning {
-                Pill(title: "Start Device Access", icon: "access", wide: true, loud: true) {
+                Pill(title: String(localized: "Start Device Access"), icon: "access", wide: true, loud: true) {
                     show(SigningIdentityStatus.current().ready ? .verify : .signing)
                 }
-                Pill(title: "Open anyway", wide: true, action: open)
+                Pill(title: String(localized: "Open anyway"), wide: true, action: open)
             } else {
-                Pill(title: "Open", icon: "open", wide: true, loud: true, action: open)
+                Pill(title: String(localized: "Open"), icon: "open", wide: true, loud: true, action: open)
             }
             if app.hasOpenChanges {
-                Note(icon: "info", color: Palette.steel, text: app.update == nil ? "Install it again from Install options and your changes show up" : "Update it and your changes show up")
+                let hint = app.update == nil
+                    ? String(localized: "Install it again from Install options and your changes show up")
+                    : String(localized: "Update it and your changes show up")
+                Note(icon: "info", color: Palette.steel, text: hint)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 2)
             }
@@ -354,7 +384,7 @@ struct AppPage: View {
                 HStack(spacing: 10) {
                     optionsLink
                     if !isSaved {
-                        Pill(title: "Save", icon: "library", wide: true) {
+                        Pill(title: String(localized: "Save"), icon: "library", wide: true) {
                             let added = library.add(app)
                             show(.shared(added))
                         }
@@ -369,7 +399,8 @@ struct AppPage: View {
         NavigationLink { OptionsPage(app: app, options: options) } label: {
             HStack(spacing: 8) {
                 Icon("options", size: 20)
-                Text(isSaved ? "Install options" : "Options").font(.body.weight(.semibold))
+                Text(isSaved ? String(localized: "Install options") : String(localized: "Options"))
+                    .font(.body.weight(.semibold))
                 if app.options.isChanged, !app.isInstalled { Text(app.options.summary).style(.line, Palette.quiet) }
             }
             .foregroundStyle(Palette.ink)
@@ -387,7 +418,7 @@ struct AppPage: View {
         let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         return layout {
             if app.canBeChanged { optionsLink }
-            Pill(title: "Uninstall", icon: "trash", wide: true, color: Palette.fail) { remove(app) }
+            Pill(title: String(localized: "Uninstall"), icon: "trash", wide: true, color: Palette.fail) { remove(app) }
         }
     }
 
@@ -409,7 +440,8 @@ struct AppPage: View {
         } else if isSaved {
             Group {
                 if app.isInstalled { manage } else {
-                    QuietButton(title: "Delete from library", icon: "trash", color: Palette.fail) { remove(app) }
+                    QuietButton(title: String(localized: "Delete from library"), icon: "trash",
+                                color: Palette.fail) { remove(app) }
                 }
             }
             .popup($popup)
@@ -428,7 +460,7 @@ struct AppPage: View {
             } else {
                 log.add("Couldn't uninstall \(gone.shownName)", .error)
                 popup = .problem(
-                    "Couldn't uninstall \(gone.shownName)",
+                    String(format: String(localized: "Couldn't uninstall %@"), gone.shownName),
                     device.hasDeviceAccess ? Problem.accessFailed.text : Problem.accessStopped.text
                 )
             }
@@ -442,7 +474,8 @@ struct AppPage: View {
     }
 
     private var kind: String {
-        app.freesideInstalled ? "Freesided" : app.sideloaded ? "Sideloaded" : "App Store or system"
+        app.freesideInstalled ? String(localized: "Freesided")
+            : app.sideloaded ? String(localized: "Sideloaded") : String(localized: "App Store or system")
     }
 
     /// The part of the profile's name that says something.
@@ -463,7 +496,9 @@ struct AppPage: View {
         let row = Row(icon: icon, title: label) { Text(value).style(.line, color).lineLimit(1).truncationMode(.middle) }
             .accessibilityElement(children: .combine)
         if copies {
-            row.contextMenu { Button("Copy \(label)") { UIPasteboard.general.string = value } }
+            row.contextMenu {
+                Button(String(format: String(localized: "Copy %@"), label)) { UIPasteboard.general.string = value }
+            }
         } else {
             row
         }

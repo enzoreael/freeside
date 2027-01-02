@@ -11,13 +11,15 @@ enum ContainerRuntime {
             switch self {
             case .liveContainer: "LiveContainer"
             case .zContainer: "zContainer"
-            case .unknown: "LiveContainer and zContainer"
+            case .unknown: String(localized: "LiveContainer and zContainer")
             }
         }
 
-        var place: String { self == .unknown ? "another app" : name }
+        var place: String { self == .unknown ? String(localized: "another app") : name }
 
-        var notice: String { "Freeside doesn't work inside \(place)\nInstall it with SideStore, AltStore or Zeus" }
+        var notice: String {
+            String(format: String(localized: "Freeside doesn't work inside %@\nInstall it with SideStore, AltStore or Zeus"), place)
+        }
     }
 
     static var kind: Kind? {
@@ -51,11 +53,11 @@ final class Device {
 
         var title: String {
             switch self {
-            case .ready: "Running"
-            case .needsVerification: "Not Running"
-            case .needsRestart: "Restart Needed"
-            case .running: "Starting"
-            case .failed: "Failed"
+            case .ready: String(localized: "Running")
+            case .needsVerification: String(localized: "Not Running")
+            case .needsRestart: String(localized: "Restart Needed")
+            case .running: String(localized: "Starting")
+            case .failed: String(localized: "Failed")
             }
         }
 
@@ -74,7 +76,7 @@ final class Device {
     var compatibility: Status = .needsVerification
     var profile: Status = .needsVerification
     var developerMode: Status = .ready
-    var lastVerified: String = "Never"
+    var lastVerified: String = String(localized: "Never")
     var expiryNeedsReboot = false
     /// Drives the WebKit respring overlay in RootView.
     var showRespring = false
@@ -94,14 +96,14 @@ final class Device {
             verification = .ready
             compatibility = .ready
             profile = .ready
-            lastVerified = "Just now"
+            lastVerified = String(localized: "Just now")
         }
         if args.contains("-restart-needed-preview") {
             verification = .ready
             compatibility = .ready
             profile = .needsRestart
             expiryNeedsReboot = true
-            lastVerified = "Just now"
+            lastVerified = String(localized: "Just now")
         }
         #endif
     }
@@ -115,7 +117,7 @@ final class Device {
     /// uninstalling and downloading apps.
     var hasDeviceAccess: Bool { verification == .ready }
 
-    static let supportedRange = "iOS 27.0.1 to 27.2.1"
+    static let supportedRange = String(localized: "iOS 27.0.1 to 27.2.1")
 
     var currentOSVersion: String {
         if let mockOSVersion { return mockOSVersion }
@@ -135,11 +137,11 @@ final class Device {
 
     var verificationTitle: String {
         switch verification {
-        case .ready: "Running"
-        case .needsVerification: "Not Running"
-        case .needsRestart: "Running"
-        case .running: "Starting"
-        case .failed: "Failed"
+        case .ready: String(localized: "Running")
+        case .needsVerification: String(localized: "Not Running")
+        case .needsRestart: String(localized: "Running")
+        case .running: String(localized: "Starting")
+        case .failed: String(localized: "Failed")
         }
     }
 
@@ -163,11 +165,11 @@ final class Device {
 
     var profileTitle: String {
         switch profile {
-        case .ready: "Active"
-        case .needsRestart: "Restart Needed"
-        case .needsVerification: "Not Active"
-        case .running: "Checking"
-        case .failed: "Failed"
+        case .ready: String(localized: "Active")
+        case .needsRestart: String(localized: "Restart Needed")
+        case .needsVerification: String(localized: "Not Active")
+        case .running: String(localized: "Checking")
+        case .failed: String(localized: "Failed")
         }
     }
 
@@ -257,7 +259,7 @@ final class Device {
         verification = .needsVerification
         compatibility = .needsVerification
         profile = .needsVerification
-        lastVerified = "Before the restart"
+        lastVerified = String(localized: "Before the restart")
         expiryNeedsReboot = false
     }
 
@@ -275,6 +277,6 @@ final class Device {
         compatibility = .ready
         profile = .needsRestart
         expiryNeedsReboot = true
-        lastVerified = "Just now"
+        lastVerified = String(localized: "Just now")
     }
 }
