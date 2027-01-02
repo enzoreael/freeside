@@ -19,19 +19,19 @@ struct AccessRun: View {
         RunView(plan: RunPlan(
             command: "start",
             steps: [
-                .init(title: "Checking device", icon: "phone"),
-                .init(title: "Starting service", icon: "access"),
-                .init(title: "Applying settings", icon: "options")
+                .init(title: String(localized: "Checking device"), icon: "phone"),
+                .init(title: String(localized: "Starting service"), icon: "access"),
+                .init(title: String(localized: "Applying settings"), icon: "options")
             ],
-            finish: "Ready",
+            finish: String(localized: "Ready"),
             weakStep: 2,
-            running: "Preparing your iPhone",
-            line: "This can take a few minutes",
-            hint: waiting.map { "\($0) right after that" },
-            done: "Your iPhone is ready",
-            doneLine: "This lasts until you restart it",
-            failed: "Device access couldn't start",
-            next: waiting.map { "\($0) now" },
+            running: String(localized: "Preparing your iPhone"),
+            line: String(localized: "This can take a few minutes"),
+            hint: waiting.map { String(format: String(localized: "%@ right after that"), $0) },
+            done: String(localized: "Your iPhone is ready"),
+            doneLine: String(localized: "This lasts until you restart it"),
+            failed: String(localized: "Device access couldn't start"),
+            next: waiting.map { String(format: String(localized: "%@ now"), $0) },
             operation: { progress in
                 try await device.verify(progress: progress)
             }
@@ -54,7 +54,7 @@ struct AccessRun: View {
                 device.verification = .ready
                 device.compatibility = .ready
                 device.profile = device.expiryNeedsReboot ? .needsRestart : .ready
-                device.lastVerified = "Just now"
+                device.lastVerified = String(localized: "Just now")
             case .next:
                 then?()
             case .restarting:

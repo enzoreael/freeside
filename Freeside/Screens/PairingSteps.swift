@@ -15,7 +15,7 @@ struct PairingSteps<Header: View>: View {
 
     var body: some View {
         VStack(spacing: 22) {
-            header(title, pairing.problem?.rawValue ?? line, pairing.problem != nil)
+            header(title, pairing.problem?.words ?? line, pairing.problem != nil)
             Group {
                 if let code { CodeBoxes(code: code, isRight: false) } else { steps }
             }
@@ -43,20 +43,20 @@ struct PairingSteps<Header: View>: View {
 
     private var title: String {
         switch pairing.stage {
-        case .idle: pairing.canCreate ? "Pair your iPhone once" : "Add a pairing file"
-        case .starting, .waiting: "Now go to Settings"
-        case .code: "Type in this code"
-        case .paired: "Your iPhone is paired"
+        case .idle: pairing.canCreate ? String(localized: "Pair your iPhone once") : String(localized: "Add a pairing file")
+        case .starting, .waiting: String(localized: "Now go to Settings")
+        case .code: String(localized: "Type in this code")
+        case .paired: String(localized: "Your iPhone is paired")
         }
     }
 
     private var line: String {
         switch pairing.stage {
-        case .idle: "Apple needs to know which iPhone it's for"
-        case .starting: "Freeside shows up there in a moment"
-        case .waiting: "Freeside waits for you there"
-        case .code: "Settings asks you for it"
-        case .paired: next ?? "You don't have to do this again"
+        case .idle: String(localized: "Apple needs to know which iPhone it's for")
+        case .starting: String(localized: "Freeside shows up there in a moment")
+        case .waiting: String(localized: "Freeside waits for you there")
+        case .code: String(localized: "Settings asks you for it")
+        case .paired: next ?? String(localized: "You don't have to do this again")
         }
     }
 
@@ -67,14 +67,14 @@ struct PairingSteps<Header: View>: View {
         let isDone = pairing.stage == .paired
         return VStack(spacing: 0) {
             if pairing.canCreate {
-                Row(icon: "settings", title: "Open Developer Mode", line: "Under Privacy & Security") { tick(isDone) }
-                Row(icon: "phone", title: "Tap Pair with Freeside", line: "Only while Freeside waits") {
+                Row(icon: "settings", title: String(localized: "Open Developer Mode"), line: String(localized: "Under Privacy & Security")) { tick(isDone) }
+                Row(icon: "phone", title: String(localized: "Tap Pair with Freeside"), line: String(localized: "Only while Freeside waits")) {
                     if isWaiting { ProgressView().controlSize(.small) } else { tick(isDone) }
                 }
-                Row(icon: "key", title: "Type in the code", line: "It comes as a notification") { tick(isDone) }
+                Row(icon: "key", title: String(localized: "Type in the code"), line: String(localized: "It comes as a notification")) { tick(isDone) }
             } else {
-                Row(icon: "phone", title: "Make one on a computer", line: "Freeside can do it itself from iOS 27") { EmptyView() }
-                Row(icon: "folder", title: "Pick it here", line: "A .plist or .mobiledevicepairing file") { tick(isDone) }
+                Row(icon: "phone", title: String(localized: "Make one on a computer"), line: String(localized: "Freeside can do it itself from iOS 27")) { EmptyView() }
+                Row(icon: "folder", title: String(localized: "Pick it here"), line: String(localized: "A .plist or .mobiledevicepairing file")) { tick(isDone) }
             }
         }
         .padding(.vertical, 6)
@@ -92,17 +92,18 @@ struct PairingSteps<Header: View>: View {
         VStack(spacing: 4) {
             switch pairing.stage {
             case .idle where pairing.problem == .notAllowed:
-                Pill(title: "Open Settings", icon: "settings", wide: true, loud: true) { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
-                Pill(title: "Try again", wide: true) { pairing.start() }.padding(.top, 4)
-                QuietButton(title: "Not now", action: leave)
+                Pill(title: String(localized: "Open Settings"), icon: "settings", wide: true, loud: true) { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
+                Pill(title: String(localized: "Try again"), wide: true) { pairing.start() }.padding(.top, 4)
+                QuietButton(title: String(localized: "Not now"), action: leave)
             case .idle:
-                if pairing.canCreate { Pill(title: "Create pairing file", icon: "phone", wide: true, loud: true) { pairing.start() } }
-                Pill(title: pairing.canCreate ? "I have one already" : "Pick pairing file", icon: "folder", wide: true, loud: !pairing.canCreate) { isPicking = true }
+                if pairing.canCreate { Pill(title: String(localized: "Create pairing file"), icon: "phone", wide: true, loud: true) { pairing.start() } }
+                Pill(title: pairing.canCreate ? String(localized: "I have one already") : String(localized: "Pick pairing file"),
+                     icon: "folder", wide: true, loud: !pairing.canCreate) { isPicking = true }
                     .padding(.top, 4)
-                QuietButton(title: "Not now", action: leave)
+                QuietButton(title: String(localized: "Not now"), action: leave)
             case .starting, .waiting, .code:
-                Pill(title: "Open Settings", icon: "settings", wide: true, loud: true) { Pairing.openSettings() }
-                QuietButton(title: "Cancel") { pairing.stop() }
+                Pill(title: String(localized: "Open Settings"), icon: "settings", wide: true, loud: true) { Pairing.openSettings() }
+                QuietButton(title: String(localized: "Cancel")) { pairing.stop() }
             case .paired:
                 // As high as before, so the sheet stays as it is until it goes on.
                 Color.clear.frame(height: 98)
@@ -140,6 +141,23 @@ struct PairingSheet: View {
             PairingSteps(leave: { dismiss() }, then: { dismiss() }) { title, line, isProblem in
                 SheetHeader(picture: .icon("phone", Palette.steel), title: title, text: line, isProblem: isProblem)
             }
+        }
+    }
+}
+
+/// What went wrong with the pairing, in the language on screen.
+private extension Pairing.Problem {
+    var words: String {
+        switch self {
+        case .wrongCode: String(localized: "That code wasn't right so tap Pair again")
+        case .noWiFi: String(localized: "Join a Wi-Fi first and try again")
+        case .notAllowed: String(localized: "Allow Local Network for Freeside first")
+        case .tooSlow: String(localized: "That took too long so start again")
+        case .broken: String(localized: "That didn't work so start again")
+        case .unreadable: String(localized: "That file can't be opened")
+        case .notPairing: String(localized: "That isn't a pairing file")
+        case .withoutID: String(localized: "That file doesn't say which iPhone it's for")
+        case .notSaved: String(localized: "That couldn't be saved")
         }
     }
 }

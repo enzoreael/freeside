@@ -25,9 +25,11 @@ struct InstallSheet: View {
         /// What happens once device access runs: "Dune installs".
         var coming: String {
             switch self {
-            case .app(let app, let job): "\(app.shownName) \(job == .install ? "installs" : "updates")"
-            case .updates: "Your apps update"
-            case .uninstall(let app): "\(app.shownName) is uninstalled"
+            case .app(let app, let job):
+                String(format: job == .install ? String(localized: "%@ installs") : String(localized: "%@ updates"),
+                       app.shownName)
+            case .updates: String(localized: "Your apps update")
+            case .uninstall(let app): String(format: String(localized: "%@ is uninstalled"), app.shownName)
             }
         }
 
@@ -112,9 +114,9 @@ struct InstallSheet: View {
                 } else {
                     log.add("Couldn't uninstall \(app.shownName)", .error)
                     popup = Popup(
-                        title: "Couldn't uninstall \(app.shownName)",
+                        title: String(format: String(localized: "Couldn't uninstall %@"), app.shownName),
                         text: Problem.accessFailed.text,
-                        choices: [.init(title: "OK") { dismiss() }],
+                        choices: [.init(title: String(localized: "OK")) { dismiss() }],
                         cancel: nil
                     )
                 }
@@ -146,7 +148,8 @@ struct InstallSheet: View {
                 TakenID(app: app, blocker: blocker, addSecond: { installSecond(app) }, replace: { replace(blocker, work) }) { dismiss() }
                     .transition(.blurReplace)
             case .profile(let app, let work, let isSure):
-                ProfileFlow(app: app, waiting: work.coming, next: device.hasDeviceAccess ? nil : "Device access starts now",
+                ProfileFlow(app: app, waiting: work.coming,
+                            next: device.hasDeviceAccess ? nil : String(localized: "Device access starts now"),
                             isSure: isSure, without: SigningProfiles.shared.all.isEmpty ? nil : { goWithout(app, work) },
                             openSigning: { extra = .signing }, use: { choose($0, for: app) }) { go(work) }
                     .id(app.id)
@@ -289,7 +292,7 @@ struct InstallSheet: View {
 
     private var pick: some View {
         VStack(spacing: 18) {
-            SheetHeader(title: "Add an IPA", text: "It goes to your library first")
+            SheetHeader(title: String(localized: "Add an IPA"), text: String(localized: "It goes to your library first"))
             if !files.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(files) { file in
@@ -302,20 +305,20 @@ struct InstallSheet: View {
                     }
                 }
             } else {
-                Note(icon: "folder", text: "IPAs in Files or shared to Freeside show up here")
+                Note(icon: "folder", text: String(localized: "IPAs in Files or shared to Freeside show up here"))
                     .softBox()
             }
             VStack(spacing: 4) {
-                Pill(title: "Browse files", icon: "folder", wide: true, loud: files.isEmpty) {
+                Pill(title: String(localized: "Browse files"), icon: "folder", wide: true, loud: files.isEmpty) {
                     isPickingFile = true
                 }
-                QuietButton(title: "Cancel") { dismiss() }
+                QuietButton(title: String(localized: "Cancel")) { dismiss() }
             }
         }
     }
 
     private func pickLine(_ file: AppItem) -> String {
-        [file.version.isEmpty ? nil : "Version \(file.version)", file.size]
+        [file.version.isEmpty ? nil : String(format: String(localized: "Version %@"), file.version), file.size]
             .compactMap(\.self).joined(separator: " · ")
     }
 
@@ -336,20 +339,25 @@ struct InstallSheet: View {
         let comparison: (title: String, text: String, button: String, job: Job, change: (old: String, new: String)?)
         if let match {
             if stored.version.isEmpty || match.version.isEmpty {
-                comparison = ("\(match.shownName) is already installed",
-                              "The version of this copy isn't known", "Install again", .install, nil)
+                comparison = (String(format: String(localized: "%@ is already installed"), match.shownName),
+                              String(localized: "The version of this copy isn't known"), String(localized: "Install again"),
+                              .install, nil)
             } else if AppLibrary.isNewer(incoming, than: match.version) {
-                comparison = ("Update \(match.shownName)?", "Everything saved in the app stays",
-                              "Update", .update, (match.version, incoming))
+                comparison = (String(format: String(localized: "Update %@?"), match.shownName),
+                              String(localized: "Everything saved in the app stays"),
+                              String(localized: "Update"), .update, (match.version, incoming))
             } else if AppLibrary.isNewer(match.version, than: incoming) {
-                comparison = ("Go back to an older \(match.shownName)?", "It may not open what the newer one saved",
-                              "Go back", .update, (match.version, incoming))
+                comparison = (String(format: String(localized: "Go back to an older %@?"), match.shownName),
+                              String(localized: "It may not open what the newer one saved"),
+                              String(localized: "Go back"), .update, (match.version, incoming))
             } else {
-                comparison = ("\(match.shownName) is already installed", "This is the same version",
-                              "Install again", .install, nil)
+                comparison = (String(format: String(localized: "%@ is already installed"), match.shownName),
+                              String(localized: "This is the same version"), String(localized: "Install again"),
+                              .install, nil)
             }
         } else {
-            comparison = ("\(app.shownName) is in your library", facts(app), "Install", .install, nil)
+            comparison = (String(format: String(localized: "%@ is in your library"), app.shownName), facts(app),
+                          String(localized: "Install"), .install, nil)
         }
         return VStack(spacing: 24) {
             header(app, comparison.title, comparison.text)
@@ -358,23 +366,24 @@ struct InstallSheet: View {
             }
             if let match, !match.freesideInstalled {
                 Note(icon: "info", color: Palette.steel,
-                     text: "It was installed another way. Freeside will put its own copy in its place and keep its data.")
+                     text: String(localized: "It was installed another way. Freeside will put its own copy in its place and keep its data."))
                     .softBox()
             }
             if app.options.isChanged {
                 Note(icon: "check", color: Palette.steel,
-                     text: "Uses your options from last time", more: app.options.settingSummary)
+                     text: String(localized: "Uses your options from last time"), more: app.options.settingSummary)
                     .softBox()
             }
             VStack(spacing: 8) {
                 if need == .access {
                     StartsFirst()
-                    Pill(title: "Start and \(comparison.button.lowercased())", icon: "access", wide: true, loud: true) {
+                    Pill(title: String(format: String(localized: "Start and %@"), Self.verb(comparison.job)),
+                         icon: "access", wide: true, loud: true) {
                         start(.app(app, comparison.job))
                     }
                 } else if need == .signing {
-                    StartsFirst(text: "Freeside needs your certificate first")
-                    Pill(title: "Set Up Signing", icon: "key", wide: true, loud: true) {
+                    StartsFirst(text: String(localized: "Freeside needs your certificate first"))
+                    Pill(title: String(localized: "Set Up Signing"), icon: "key", wide: true, loud: true) {
                         setUpSigning(for: .app(app, comparison.job))
                     }
                 } else {
@@ -383,8 +392,8 @@ struct InstallSheet: View {
                         go(.app(app, comparison.job))
                     }
                 }
-                Pill(title: "Install options", icon: "options", wide: true) { extra = .options(app) }
-                QuietButton(title: "Later") { dismiss() }
+                Pill(title: String(localized: "Install options"), icon: "options", wide: true) { extra = .options(app) }
+                QuietButton(title: String(localized: "Later")) { dismiss() }
             }
         }
         .animation(Motion.glide, value: app.options)
@@ -393,7 +402,7 @@ struct InstallSheet: View {
     private func start(_ work: Work) { withAnimation(Motion.glide) { step = .access(work) } }
 
     private func facts(_ app: AppItem) -> String {
-        [app.shownVersion.isEmpty ? nil : "Version \(app.shownVersion)", app.size]
+        [app.shownVersion.isEmpty ? nil : String(format: String(localized: "Version %@"), app.shownVersion), app.size]
             .compactMap(\.self).joined(separator: " · ")
     }
 
@@ -413,36 +422,51 @@ struct InstallSheet: View {
 
     // MARK: First things first
 
+    /// The action word a sentence about this job uses, in the language it is shown in.
+    private static func verb(_ job: Job) -> String {
+        switch job {
+        case .install: String(localized: "install")
+        case .update: String(localized: "update")
+        case .refresh: String(localized: "refresh")
+        }
+    }
+
     private func needs(_ need: Need, _ work: Work) -> some View {
         let (app, verb): (AppItem?, String) = switch work {
-        case .app(let app, let job): (app, job.rawValue.lowercased())
-        case .updates: (nil, "update")
-        case .uninstall(let app): (app, "uninstall")
+        case .app(let app, let job): (app, Self.verb(job))
+        case .updates: (nil, String(localized: "update"))
+        case .uninstall(let app): (app, String(localized: "uninstall"))
         }
         let isUninstall = if case .uninstall = work { true } else { false }
-        let name = app?.shownName ?? "Your apps"
+        let name = app?.shownName ?? String(localized: "Your apps")
+        let certificateLine = app == nil
+            ? String(format: String(localized: "%@ need your certificate to run on this iPhone"), name)
+            : String(format: String(localized: "%@ needs your certificate to run on this iPhone"), name)
         return VStack(spacing: 24) {
             switch need {
             case .signing:
-                heading(work, "Set up signing first", isUninstall
-                        ? "Freeside needs your certificate to uninstall \(name)"
-                        : "\(name) \(app == nil ? "need" : "needs") your certificate to run on this iPhone")
-                choices("Set Up Signing") { extra = .signing }
+                heading(work, String(localized: "Set up signing first"), isUninstall
+                        ? String(format: String(localized: "Freeside needs your certificate to uninstall %@"), name)
+                        : certificateLine)
+                choices(String(localized: "Set Up Signing")) { extra = .signing }
             case .access where isUninstall:
-                heading(work, "Uninstall \(name)?", app?.freesideInstalled == true
-                    ? "Everything saved in the app goes too. The IPA stays in your library"
-                    : "Everything saved in the app goes too")
+                heading(work, String(format: String(localized: "Uninstall %@?"), name), app?.freesideInstalled == true
+                    ? String(localized: "Everything saved in the app goes too. The IPA stays in your library")
+                    : String(localized: "Everything saved in the app goes too"))
                 VStack(spacing: 8) {
                     StartsFirst()
-                    Pill(title: "Start and uninstall", icon: "trash", wide: true, loud: true, tint: Palette.fail) { start(work) }
-                    QuietButton(title: "Cancel") { dismiss() }
+                    Pill(title: String(localized: "Start and uninstall"), icon: "trash", wide: true, loud: true, tint: Palette.fail) { start(work) }
+                    QuietButton(title: String(localized: "Cancel")) { dismiss() }
                 }
             case .access:
-                heading(work, "Start device access first", "\(work.coming) right after that")
-                choices("Start and \(verb)", icon: "access") { start(work) }
+                heading(work, String(localized: "Start device access first"),
+                        String(format: String(localized: "%@ right after that"), work.coming))
+                choices(String(format: String(localized: "Start and %@"), verb), icon: "access") { start(work) }
             case .restart:
-                heading(work, "Restart your iPhone first", "Then start device access and \(verb) \(app == nil ? "your apps" : name)")
-                choices("Restart iPhone", icon: "refresh") {
+                heading(work, String(localized: "Restart your iPhone first"),
+                        String(format: String(localized: "Then start device access and %@ %@"), verb,
+                               app == nil ? String(localized: "your apps") : name))
+                choices(String(localized: "Restart iPhone"), icon: "refresh") {
                     popup = .restart {
                         log.add("$ restart", .command)
                         log.add("restarting the iPhone")
@@ -456,11 +480,14 @@ struct InstallSheet: View {
                     }
                 }
             case .system:
-                heading(work, "This iOS version isn't supported", "Freeside works on \(Device.supportedRange) and you have \(device.osVersion)")
-                Pill(title: "OK", wide: true, loud: true) { dismiss() }
+                heading(work, String(localized: "This iOS version isn't supported"),
+                        String(format: String(localized: "Freeside works on %@ and you have %@"),
+                               Device.supportedRange, device.osVersion))
+                Pill(title: String(localized: "OK"), wide: true, loud: true) { dismiss() }
             case .container(let kind):
-                heading(work, "Freeside can't install from here", "Install it outside of \(kind.place) with SideStore, AltStore or Zeus")
-                Pill(title: "OK", wide: true, loud: true) { dismiss() }
+                heading(work, String(localized: "Freeside can't install from here"),
+                        String(format: String(localized: "Install it outside of %@ with SideStore, AltStore or Zeus"), kind.place))
+                Pill(title: String(localized: "OK"), wide: true, loud: true) { dismiss() }
             }
         }
     }
@@ -468,18 +495,18 @@ struct InstallSheet: View {
     private func choices(_ title: String, icon: String? = nil, _ action: @escaping () -> Void) -> some View {
         VStack(spacing: 4) {
             Pill(title: title, icon: icon, wide: true, loud: true, action: action)
-            QuietButton(title: "Not now") { dismiss() }
+            QuietButton(title: String(localized: "Not now")) { dismiss() }
         }
     }
 
     // MARK: Running
 
     private func steps(_ app: AppItem) -> [RunPlan.Step] {
-        [.init(title: "Preparing", icon: "folder")]
-            + (app.options.tweaks.isEmpty ? [] : [.init(title: "Adding tweaks", icon: "tweak")])
-            + [.init(title: "Signing", icon: "key")]
-            + (replaced == nil ? [] : [.init(title: "Removing the old one", icon: "trash")])
-            + [.init(title: "Installing", icon: "install")]
+        [.init(title: String(localized: "Preparing"), icon: "folder")]
+            + (app.options.tweaks.isEmpty ? [] : [.init(title: String(localized: "Adding tweaks"), icon: "tweak")])
+            + [.init(title: String(localized: "Signing"), icon: "key")]
+            + (replaced == nil ? [] : [.init(title: String(localized: "Removing the old one"), icon: "trash")])
+            + [.init(title: String(localized: "Installing"), icon: "install")]
     }
 
     private func run(_ app: AppItem, _ job: Job) -> some View {
@@ -492,13 +519,13 @@ struct InstallSheet: View {
         let tweaks = source.options.tweaks
         let finishedLine: String
         if isUpdate {
-            finishedLine = "You have version \(targetVersion) now"
+            finishedLine = String(format: String(localized: "You have version %@ now"), targetVersion)
         } else if tweaks.isEmpty {
-            finishedLine = "You find it on your Home Screen"
+            finishedLine = String(localized: "You find it on your Home Screen")
         } else if tweaks.count == 1 {
-            finishedLine = "\(tweaks[0]) is in it"
+            finishedLine = String(format: String(localized: "%@ is in it"), tweaks[0])
         } else {
-            finishedLine = "\(tweaks.count) tweaks are in it"
+            finishedLine = String(format: String(localized: "%lld tweaks are in it"), tweaks.count)
         }
         return RunView(plan: RunPlan(
             art: app.shownArt,
@@ -506,14 +533,20 @@ struct InstallSheet: View {
             command: "\(job.rawValue.lowercased()) \(app.shownName)",
             steps: steps,
             weakStep: source.options.tweaks.isEmpty ? 1 : 2,
-            running: "\(job.doing) \(app.shownName)",
-            line: job == .update && app.update != nil ? "Version \(app.version) to \(app.update ?? "")" : facts(source),
+            running: job == .install
+                ? String(format: String(localized: "Installing %@"), app.shownName)
+                : String(format: String(localized: "Updating %@"), app.shownName),
+            line: job == .update && app.update != nil
+                ? String(format: String(localized: "Version %@ to %@"), app.version, app.update ?? "")
+                : facts(source),
             detail: app.shownBundle,
-            hint: "Keep Freeside open until it's done",
-            done: isUpdate ? "\(app.shownName) is updated" : "\(app.shownName) is installed",
+            hint: String(localized: "Keep Freeside open until it's done"),
+            done: isUpdate
+                ? String(format: String(localized: "%@ is updated"), app.shownName)
+                : String(format: String(localized: "%@ is installed"), app.shownName),
             doneLine: finishedLine,
-            failed: "Couldn't \(job.rawValue.lowercased()) \(app.shownName)",
-            button: "Open",
+            failed: String(format: String(localized: "Couldn't %@ %@"), Self.verb(job), app.shownName),
+            button: String(localized: "Open"),
             onButton: {
                 if let bundleID = DeviceService.shared.lastInstalledBundleID {
                     DeviceService.shared.openApp(bundleID: bundleID)
@@ -575,11 +608,13 @@ struct InstallSheet: View {
             command: "update all",
             steps: apps.map { .init(title: $0.shownName, app: ($0.shownArt, $0.shownName), detail: $0.shownBundle) },
             weakStep: 0,
-            running: "Updating \(apps.count) apps",
-            hint: "Keep Freeside open until it's done",
-            done: "Your apps are up to date",
-            doneLine: apps.count == 1 ? "1 app is updated" : "\(apps.count) apps are updated",
-            failed: "Couldn't update your apps",
+            running: String(format: String(localized: "Updating %lld apps"), apps.count),
+            hint: String(localized: "Keep Freeside open until it's done"),
+            done: String(localized: "Your apps are up to date"),
+            doneLine: apps.count == 1
+                ? String(localized: "1 app is updated")
+                : String(format: String(localized: "%lld apps are updated"), apps.count),
+            failed: String(localized: "Couldn't update your apps"),
             operation: { progress in
                 guard device.isRunning else {
                     throw ProblemError(problem: .accessStopped, technical: "Device Access isn't running before update all")
@@ -617,10 +652,12 @@ struct InstallSheet: View {
                 }
                 if let first = failures.first {
                     let names = failures.map(\.app.shownName).formatted(.list(type: .and))
-                    let title = failures.count == 1 ? "Couldn't update \(names)" : "Couldn't update \(failures.count) apps"
+                    let title = failures.count == 1
+                        ? String(format: String(localized: "Couldn't update %@"), names)
+                        : String(format: String(localized: "Couldn't update %lld apps"), failures.count)
                     let line = failures.count == 1
                         ? first.problem.text
-                        : "\(names) couldn't update. The others are done"
+                        : String(format: String(localized: "%@ couldn't update. The others are done"), names)
                     throw ProblemError(problem: first.problem, technical: "Update all failed for \(names)",
                                        title: title, line: line)
                 }
@@ -633,12 +670,17 @@ struct InstallSheet: View {
         let count = library.updates.count
         return RunView(plan: RunPlan(
             command: "refresh",
-            steps: [.init(title: "Looking for your apps", icon: "apps"), .init(title: "Checking for updates", icon: "update")],
+            steps: [.init(title: String(localized: "Looking for your apps"), icon: "apps"),
+                     .init(title: String(localized: "Checking for updates"), icon: "update")],
             weakStep: 1,
-            running: "Refreshing your apps",
-            done: "Your list is fresh",
-            doneLine: count == 0 ? "There are no updates right now" : count == 1 ? "1 update is waiting for you" : "\(count) updates are waiting for you",
-            failed: "Couldn't refresh your apps",
+            running: String(localized: "Refreshing your apps"),
+            done: String(localized: "Your list is fresh"),
+            doneLine: count == 0
+                ? String(localized: "There are no updates right now")
+                : count == 1
+                    ? String(localized: "1 update is waiting for you")
+                    : String(format: String(localized: "%lld updates are waiting for you"), count),
+            failed: String(localized: "Couldn't refresh your apps"),
             operation: { progress in
                 progress(0)
                 await library.reload()
@@ -675,13 +717,15 @@ struct InstallSheet: View {
     private func handleImport(_ result: Result<URL, Error>) {
         switch result {
         case .failure:
-            report("That file couldn't be opened", "Save it to your iPhone in the Files app and pick it again")
+            report(String(localized: "That file couldn't be opened"),
+                   String(localized: "Save it to your iPhone in the Files app and pick it again"))
         case .success(let url):
             let accessed = url.startAccessingSecurityScopedResource()
             defer { if accessed { url.stopAccessingSecurityScopedResource() } }
             let fm = FileManager.default
             guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first else {
-                report("That file couldn't be copied", "Free up some space and try again")
+                report(String(localized: "That file couldn't be copied"),
+                       String(localized: "Free up some space and try again"))
                 return
             }
             var name = url.lastPathComponent
@@ -701,7 +745,8 @@ struct InstallSheet: View {
                     add(item)
                 }
             } catch {
-                report("That file couldn't be copied", "Free up some space and try again")
+                report(String(localized: "That file couldn't be copied"),
+                       String(localized: "Free up some space and try again"))
             }
         }
     }
@@ -732,7 +777,7 @@ struct InstallSheet: View {
             build: info?.build ?? "",
             installed: false,
             localPath: path,
-            added: "Today"
+            added: String(localized: "Today")
         )
     }
 
@@ -760,17 +805,19 @@ struct InstallSheet: View {
 struct StartsFirst: View {
     let text: String
 
-    init(text: String = "Device access isn't running so it starts first") { self.text = text }
+    init(text: String = String(localized: "Device access isn't running so it starts first")) { self.text = text }
 
     /// Says what creating the profile takes, for an app that has none.
     init(profile app: AppItem?) {
         let cost = app.map { AppleAccount.shared.cost(of: SigningProfiles.shared.appID(for: $0)) }
         switch cost {
         case nil: self.init()
-        case .one(let left): self.init(text: "Creates its profile first and uses 1 of your \(ProfileFlow.count(left))")
-        case .some(.none): self.init(text: "Creates its profile first")
-        case .unknown: self.init(text: "Creates its profile first and uses 1 App ID")
-        case .tooMuch: self.init(text: "It needs 1 App ID and you have none left this week")
+        case .one(let left):
+            self.init(text: String(format: String(localized: "Creates its profile first and uses 1 of your %@"),
+                                   ProfileFlow.count(left)))
+        case .some(.none): self.init(text: String(localized: "Creates its profile first"))
+        case .unknown: self.init(text: String(localized: "Creates its profile first and uses 1 App ID"))
+        case .tooMuch: self.init(text: String(localized: "It needs 1 App ID and you have none left this week"))
         }
     }
 

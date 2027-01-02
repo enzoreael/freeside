@@ -61,13 +61,14 @@ struct InfoSheet: View {
 
                 VStack(spacing: 4) {
                     if let isOn {
-                        Pill(title: isOn.wrappedValue ? "Turn off" : "Turn on", wide: true, loud: !isOn.wrappedValue) {
+                        let title = isOn.wrappedValue ? String(localized: "Turn off") : String(localized: "Turn on")
+                        Pill(title: title, wide: true, loud: !isOn.wrappedValue) {
                             isOn.wrappedValue.toggle()
                             dismiss()
                         }
-                        QuietButton(title: "Close") { dismiss() }
+                        QuietButton(title: String(localized: "Close")) { dismiss() }
                     } else {
-                        Pill(title: "Got it", wide: true, loud: true) { dismiss() }
+                        Pill(title: String(localized: "Got it"), wide: true, loud: true) { dismiss() }
                     }
                 }
             }

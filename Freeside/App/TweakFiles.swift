@@ -9,8 +9,10 @@ enum TweakFiles {
 
         @MainActor var popup: Popup {
             switch self {
-            case .notATweak: .problem("That isn't a tweak", "Pick a file that ends in .dylib or .deb")
-            case .unreadable: .problem("That file can't be opened", "Save it to your iPhone in the Files app and pick it again")
+            case .notATweak: .problem(String(localized: "That isn't a tweak"),
+                                      String(localized: "Pick a file that ends in .dylib or .deb"))
+            case .unreadable: .problem(String(localized: "That file can't be opened"),
+                                       String(localized: "Save it to your iPhone in the Files app and pick it again"))
             }
         }
     }

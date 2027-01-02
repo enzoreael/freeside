@@ -9,7 +9,7 @@ struct SignInServer: Identifiable, Hashable, Codable {
     var id: String { address }
 
     /// No server at all: the iPhone does it.
-    static let phone = SignInServer(name: "This iPhone", address: "phone")
+    static let phone = SignInServer(name: String(localized: "This iPhone"), address: "phone")
     /// Without the https, that is on all of them.
     var host: String { URL(string: address)?.host() ?? address }
 }
@@ -89,7 +89,10 @@ final class SignInServers {
     private(set) var last: SignInServer.ID?
 
     var all: [SignInServer] { mine + Self.known }
-    var chosenName: String { all.first { $0.id == chosen }?.name ?? (hasPhone ? "Only as backup" : "Automatic") }
+    var chosenName: String {
+        all.first { $0.id == chosen }?.name
+            ?? (hasPhone ? String(localized: "Only as backup") : String(localized: "Automatic"))
+    }
 
     /// Everything there is, best one first.
     var order: [SignInServer] {

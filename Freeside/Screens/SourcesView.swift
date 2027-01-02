@@ -19,22 +19,24 @@ struct SourcesView: View {
     var body: some View {
         Group {
             if library.sources.isEmpty {
-                EmptyView().page("Sources", isTab: true).overlay {
+                EmptyView().page(String(localized: "Sources"), isTab: true).overlay {
                     Nothing(
-                        icon: "sources", title: "No sources yet", text: "A source is a list of apps you can install right from here",
-                        button: ("Add a source", { show(.addSource) })
+                        icon: "sources", title: String(localized: "No sources yet"),
+                        text: String(localized: "A source is a list of apps you can install right from here"),
+                        button: (String(localized: "Add a source"), { show(.addSource) })
                     )
                 }
             } else {
                 VStack(spacing: 18) {
-                    SearchBar(prompt: "Search all apps", text: $search)
+                    SearchBar(prompt: String(localized: "Search all apps"), text: $search)
                     if search.isEmpty { sources } else { results }
                 }
                     .padding(.top, 8)
-                    .page("Sources", isTab: true)
+                    .page(String(localized: "Sources"), isTab: true)
                     .overlay {
                         if !search.isEmpty, found.isEmpty {
-                            Nothing(icon: "search", title: "Nothing found", text: "Try another name or add a source that has it")
+                            Nothing(icon: "search", title: String(localized: "Nothing found"),
+                                    text: String(localized: "Try another name or add a source that has it"))
                         }
                     }
                     .refreshable {
@@ -77,7 +79,7 @@ struct SourcesView: View {
             VStack(spacing: 0) {
                 ForEach(library.sources) { source in
                     let state = library.state(of: source)
-                    SwipeCard(id: source.address, open: $open, actionTitle: "Remove", radius: 18) {
+                    SwipeCard(id: source.address, open: $open, actionTitle: String(localized: "Remove"), radius: 18) {
                         withAnimation(Motion.glide) { library.remove(source) }
                     } content: {
                     NavigationLink(value: source) {
@@ -142,7 +144,7 @@ struct SourceAppRow: View {
             if library.isInstalled(app) {
                 Text("Installed").style(.line, Palette.faint).padding(.trailing, 6)
             } else {
-                Pill(title: "Install") { show(.run(AppItem(app), .install)) }
+                Pill(title: String(localized: "Install")) { show(.run(AppItem(app), .install)) }
             }
         }
     }
@@ -169,7 +171,8 @@ private struct SourcePage: View {
                     }
                     if let about = source.about, !about.isEmpty { LongText(text: about) }
                     if source.apps.isEmpty, source.readAt != .distantPast {
-                        Nothing(icon: "apps", title: "No apps in here", text: "This source is empty right now").padding(.top, 120)
+                        Nothing(icon: "apps", title: String(localized: "No apps in here"),
+                                text: String(localized: "This source is empty right now")).padding(.top, 120)
                     }
                     LazyVStack(spacing: 4) {
                         ForEach(Array(source.apps.enumerated()), id: \.offset) { SourceAppRow(app: $0.element) }

@@ -18,7 +18,7 @@ struct RunPlan {
     var command: String
     var steps: [Step]
     /// The last step. It is checked off when everything before it worked. The log says it too.
-    var finish = "Done"
+    var finish = String(localized: "Done")
     /// The step that breaks when an error is being shown.
     var weakStep: Int
     var running: String
@@ -35,7 +35,7 @@ struct RunPlan {
     /// What goes on by itself after this, such as "Dune installs now". Then there is no button to tap at the end.
     var next: String?
     /// The main button once it worked. "Done" stands under it when it says something else.
-    var button = "Done"
+    var button = String(localized: "Done")
     /// Called when the main button is tapped in the done state.
     var onButton: (() -> Void)?
     /// Real work for the sheet. `progress` moves the visible step.
@@ -175,7 +175,9 @@ struct RunView: View {
         .padding(.horizontal, 6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.title)
-        .accessibilityValue(isDone ? "Done" : !isCurrent ? "Waiting" : phase == .failed ? "Failed" : "Running")
+        .accessibilityValue(isDone ? String(localized: "Done")
+            : !isCurrent ? String(localized: "Waiting")
+            : phase == .failed ? String(localized: "Failed") : String(localized: "Running"))
     }
 
     private var title: String {
@@ -199,7 +201,7 @@ struct RunView: View {
         case .done where plan.next != nil, .running:
             // As high as the buttons at the end, so the sheet does not change its height when it is done.
             VStack(spacing: 4) {
-                Pill(title: "Cancel", wide: true) { dismiss() }
+                Pill(title: String(localized: "Cancel"), wide: true) { dismiss() }
                 if let hint = plan.hint {
                     // The line under the title says it now. The room stays, so nothing jumps.
                     Text(phase == .done ? " " : hint).font(.footnote).foregroundStyle(Palette.quiet).multilineTextAlignment(.center)
@@ -212,7 +214,9 @@ struct RunView: View {
                     plan.onButton?()
                     dismiss()
                 }
-                if plan.button != "Done" { QuietButton(title: "Done") { dismiss() } }
+                if plan.button != String(localized: "Done") {
+                    QuietButton(title: String(localized: "Done")) { dismiss() }
+                }
             }
         case .failed:
             VStack(spacing: 8) {
@@ -231,19 +235,20 @@ struct RunView: View {
                         }
                     }
                     .popup($popup)
-                    Pill(title: "Try again", wide: true) { attempt += 1 }
+                    Pill(title: String(localized: "Try again"), wide: true) { attempt += 1 }
                 } else if let way = problem.fix, let fix {
                     Pill(title: way.title, wide: true, loud: true) { fix(way) }
-                    if !problem.isFinal { Pill(title: "Try again", wide: true) { attempt += 1 } }
+                    if !problem.isFinal { Pill(title: String(localized: "Try again"), wide: true) { attempt += 1 } }
                 } else if !problem.isFinal {
-                    Pill(title: "Try again", wide: true, loud: true) { attempt += 1 }
+                    Pill(title: String(localized: "Try again"), wide: true, loud: true) { attempt += 1 }
                 }
                 HStack(spacing: 0) {
-                    QuietButton(title: hasCopied ? "Copied" : "Copy log", icon: hasCopied ? "check" : "copy") {
+                    QuietButton(title: hasCopied ? String(localized: "Copied") : String(localized: "Copy log"),
+                                icon: hasCopied ? "check" : "copy") {
                         UIPasteboard.general.string = log.exportText
                         hasCopied = true
                     }
-                    QuietButton(title: "Close") { dismiss() }
+                    QuietButton(title: String(localized: "Close")) { dismiss() }
                 }
             }
         }

@@ -9,15 +9,16 @@ struct UpdateSheet: View {
     var body: some View {
         FittedSheet {
             VStack(spacing: 24) {
-                SheetHeader(picture: .app(art: "asset:freeside", name: "Freeside"), title: "Freeside \(updates.latestVersion) is out",
-                            text: "Get the newest one from GitHub")
+                SheetHeader(picture: .app(art: "asset:freeside", name: "Freeside"),
+                            title: String(format: String(localized: "Freeside %@ is out"), updates.latestVersion),
+                            text: String(localized: "Get the newest one from GitHub"))
                 VersionChange(old: updates.currentVersion, new: updates.latestVersion)
                 VStack(spacing: 8) {
-                    Pill(title: "See what's new", icon: "github", wide: true, loud: true) {
+                    Pill(title: String(localized: "See what's new"), icon: "github", wide: true, loud: true) {
                         openURL(updates.releaseURL)
                         dismiss()
                     }
-                    QuietButton(title: "Later") { dismiss() }
+                    QuietButton(title: String(localized: "Later")) { dismiss() }
                 }
             }
         }

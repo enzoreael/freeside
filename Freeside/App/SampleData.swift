@@ -65,26 +65,32 @@ struct InstallOptions: Hashable, Codable {
             !icon.isEmpty, removesExtensions, removesWatchApps, sharesFiles,
             allowsOlder, removesSupportedDevices, matchesProfileAppID, spoofsAppID
         ].count { $0 } + tweaks.count
-        return changes == 0 ? "Unchanged" : changes == 1 ? "1 change" : "\(changes) changes"
+        return changes == 0
+            ? String(localized: "Unchanged")
+            : changes == 1 ? String(localized: "1 change") : String(format: String(localized: "%ld changes"), changes)
     }
 
     /// Names of the options that differ from a plain install, for update and
     /// install messages.
     var settingNames: [String] {
         var names: [String] = []
-        if !name.isEmpty { names.append("Name") }
+        if !name.isEmpty { names.append(String(localized: "Name")) }
         if !bundle.isEmpty { names.append("Bundle ID") }
-        if !version.isEmpty { names.append("Version") }
-        if !icon.isEmpty { names.append("Custom icon") }
-        if matchesProfileAppID { names.append("Use profile App ID") }
-        if !profileAppID.isEmpty { names.append("Another App ID") }
-        if spoofsAppID { names.append("Spoof App ID") }
-        if removesExtensions { names.append("Remove extensions") }
-        if removesWatchApps { names.append("Remove Watch app") }
-        if sharesFiles { names.append("Show in Files") }
-        if allowsOlder { names.append("Allow older iOS") }
-        if removesSupportedDevices { names.append("Allow any device") }
-        if !tweaks.isEmpty { names.append(tweaks.count == 1 ? "1 tweak" : "\(tweaks.count) tweaks") }
+        if !version.isEmpty { names.append(String(localized: "Version")) }
+        if !icon.isEmpty { names.append(String(localized: "Custom icon")) }
+        if matchesProfileAppID { names.append(String(localized: "Use profile App ID")) }
+        if !profileAppID.isEmpty { names.append(String(localized: "Another App ID")) }
+        if spoofsAppID { names.append(String(localized: "Spoof App ID")) }
+        if removesExtensions { names.append(String(localized: "Remove extensions")) }
+        if removesWatchApps { names.append(String(localized: "Remove Watch app")) }
+        if sharesFiles { names.append(String(localized: "Show in Files")) }
+        if allowsOlder { names.append(String(localized: "Allow older iOS")) }
+        if removesSupportedDevices { names.append(String(localized: "Allow any device")) }
+        if !tweaks.isEmpty {
+            names.append(tweaks.count == 1
+                         ? String(localized: "1 tweak")
+                         : String(format: String(localized: "%ld tweaks"), tweaks.count))
+        }
         return names
     }
 
@@ -374,18 +380,22 @@ extension AppItem {
     /// already installed on the phone.
     func installEffect(against existing: AppItem) -> String {
         let name = existing.shownName
-        let from = existing.version.isEmpty ? "the installed version" : existing.version
-        let to = shownVersion.isEmpty ? "this IPA" : shownVersion
+        let from = existing.version.isEmpty ? String(localized: "the installed version") : existing.version
+        let to = shownVersion.isEmpty ? String(localized: "this IPA") : shownVersion
         if AppLibrary.isNewer(shownVersion, than: existing.version) {
             if existing.freesideInstalled {
-                return "Installing will update \(name) from \(from) to \(to) and keep its data."
+                return String(format: String(localized: "Installing will update %@ from %@ to %@ and keep its data."),
+                              name, from, to)
             }
-            return "This Bundle ID is already installed as \(name). Freeside will update it from \(from) to \(to) in its place and keep its data."
+            return String(format: String(localized: "This Bundle ID is already installed as %@. Freeside will update it from %@ to %@ in its place and keep its data."),
+                          name, from, to)
         }
         if existing.freesideInstalled {
-            return "This matches \(name) already installed on this iPhone. Installing will replace version \(from) with \(to)."
+            return String(format: String(localized: "This matches %@ already installed on this iPhone. Installing will replace version %@ with %@."),
+                          name, from, to)
         }
-        return "This Bundle ID is already installed as \(name). Freeside will replace it with \(to) in its place and keep its data."
+        return String(format: String(localized: "This Bundle ID is already installed as %@. Freeside will replace it with %@ in its place and keep its data."),
+                      name, to)
     }
 }
 
@@ -413,11 +423,20 @@ extension AppItem {
 enum Job: String, Hashable, Codable {
     case install = "Install", update = "Update", refresh = "Refresh"
 
+    /// The action word in a sentence, in the language it is shown in.
+    var verb: String {
+        switch self {
+        case .install: String(localized: "install")
+        case .update: String(localized: "update")
+        case .refresh: String(localized: "refresh")
+        }
+    }
+
     var doing: String {
         switch self {
-        case .install: "Installing"
-        case .update: "Updating"
-        case .refresh: "Refreshing"
+        case .install: String(localized: "Installing")
+        case .update: String(localized: "Updating")
+        case .refresh: String(localized: "Refreshing")
         }
     }
 }

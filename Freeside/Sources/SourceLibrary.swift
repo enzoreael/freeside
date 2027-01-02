@@ -40,7 +40,7 @@ final class SourceLibrary {
         let old = sources.remove(at: index)
         silent.remove(source.address)
         save()
-        gone = Gone(text: "\(old.name) is removed") { [weak self] in
+        gone = Gone(text: String(format: String(localized: "%@ is removed"), old.name)) { [weak self] in
             guard let self, !sources.contains(where: { $0.address == old.address }) else { return }
             sources.insert(old, at: min(index, sources.count))
             save()
@@ -58,8 +58,11 @@ final class SourceLibrary {
     /// The line under a source's name.
     func state(of source: Source) -> (text: String, isGood: Bool) {
         let isNew = source.readAt == .distantPast
-        if silent.contains(source.address) { return (isNew ? "Couldn't load so pull down to try again" : "Not answering so this may be old", false) }
-        return (isNew ? "Loading" : source.count, true)
+        if silent.contains(source.address) {
+            return (isNew ? String(localized: "Couldn't load so pull down to try again")
+                : String(localized: "Not answering so this may be old"), false)
+        }
+        return (isNew ? String(localized: "Loading") : source.count, true)
     }
 
     /// On launch. Also reads lists again that an older version saved without screenshots.

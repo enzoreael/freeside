@@ -37,63 +37,68 @@ struct Popup: Identifiable {
     var field: Field?
     var choices: [Choice] = []
     /// Nil when there is nothing to call off.
-    var cancel: String? = "Cancel"
+    var cancel: String? = String(localized: "Cancel")
 }
 
 extension Popup {
     static func remove(_ app: AppItem, _ action: @escaping () -> Void) -> Popup {
         Popup(
             picture: (app.shownArt, app.shownName),
-            title: app.isInstalled ? "Uninstall \(app.shownName)?" : "Delete \(app.shownName)?",
-            text: !app.isInstalled ? "You need the IPA again if you want it back"
-                : app.freesideInstalled ? "Everything saved in the app goes too. The IPA stays in your library"
-                : "Everything saved in the app goes too",
+            title: app.isInstalled ? String(format: String(localized: "Uninstall %@?"), app.shownName)
+                : String(format: String(localized: "Delete %@?"), app.shownName),
+            text: !app.isInstalled ? String(localized: "You need the IPA again if you want it back")
+                : app.freesideInstalled ? String(localized: "Everything saved in the app goes too. The IPA stays in your library")
+                : String(localized: "Everything saved in the app goes too"),
             detail: app.shownBundle,
-            choices: [Choice(title: app.isInstalled ? "Uninstall" : "Delete", icon: "trash", look: .danger, action: action)]
+            choices: [Choice(title: app.isInstalled ? String(localized: "Uninstall") : String(localized: "Delete"), icon: "trash", look: .danger, action: action)]
         )
     }
 
     static func remove(_ source: Source, _ action: @escaping () -> Void) -> Popup {
         Popup(
-            picture: (source.art, source.name), title: "Remove \(source.name)?",
-            text: "Your apps stay but they won't get updates from here",
-            choices: [Choice(title: "Remove", icon: "trash", look: .danger, action: action)]
+            picture: (source.art, source.name), title: String(format: String(localized: "Remove %@?"), source.name),
+            text: String(localized: "Your apps stay but they won't get updates from here"),
+            choices: [Choice(title: String(localized: "Remove"), icon: "trash", look: .danger, action: action)]
         )
     }
 
     static func restart(_ action: @escaping () -> Void) -> Popup {
         Popup(
-            icon: "refresh", title: "Restart your iPhone now?", text: "Save what you're doing in other apps first",
-            choices: [Choice(title: "Restart", action: action)], cancel: "Not now"
+            icon: "refresh", title: String(localized: "Restart your iPhone now?"), text: String(localized: "Save what you're doing in other apps first"),
+            choices: [Choice(title: String(localized: "Restart"), action: action)], cancel: String(localized: "Not now")
         )
     }
 
     static func panic(_ action: @escaping () -> Void) -> Popup {
         Popup(
-            color: Palette.fail, title: "Force a panic?",
-            text: "Your iPhone crashes on purpose and restarts. Save what you're doing in other apps first",
-            choices: [Choice(title: "Panic", look: .danger, action: action)]
+            color: Palette.fail, title: String(localized: "Force a panic?"),
+            text: String(localized: "Your iPhone crashes on purpose and restarts. Save what you're doing in other apps first"),
+            choices: [Choice(title: String(localized: "Panic"), look: .danger, action: action)]
         )
     }
 
     static func clearLog(_ action: @escaping () -> Void) -> Popup {
         Popup(
-            icon: "logs", color: Palette.steel, title: "Clear the log?", text: "Copy it first if you want to ask someone for help",
-            choices: [Choice(title: "Clear", icon: "trash", look: .danger, action: action)]
+            icon: "logs", color: Palette.steel, title: String(localized: "Clear the log?"), text: String(localized: "Copy it first if you want to ask someone for help"),
+            choices: [Choice(title: String(localized: "Clear"), icon: "trash", look: .danger, action: action)]
         )
     }
 
     /// The log names apps and IDs and GitHub is public, so it says so before anything leaves the phone.
     static func report(_ action: @escaping () -> Void) -> Popup {
         Popup(
-            icon: "logs", color: Palette.steel, title: "Report a problem", text: "Anyone can read it on GitHub",
-            steps: ["Freeside copies your log and opens GitHub", "Say what you did and what went wrong", "Paste the log and take out what you don't want to share"],
-            choices: [Choice(title: "Copy log and open GitHub", icon: "github", action: action)]
+            icon: "logs", color: Palette.steel, title: String(localized: "Report a problem"), text: String(localized: "Anyone can read it on GitHub"),
+            steps: [
+                String(localized: "Freeside copies your log and opens GitHub"),
+                String(localized: "Say what you did and what went wrong"),
+                String(localized: "Paste the log and take out what you don't want to share")
+            ],
+            choices: [Choice(title: String(localized: "Copy log and open GitHub"), icon: "github", action: action)]
         )
     }
 
     static func problem(_ title: String, _ text: String) -> Popup {
-        Popup(title: title, text: text, choices: [Choice(title: "OK")], cancel: nil)
+        Popup(title: title, text: text, choices: [Choice(title: String(localized: "OK"))], cancel: nil)
     }
 }
 

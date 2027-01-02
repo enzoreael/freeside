@@ -73,7 +73,7 @@ struct SheetHeader: View {
 struct VersionChange: View {
     let old: String
     let new: String
-    var labels = (old: "You have", new: "New")
+    var labels = (old: String(localized: "You have"), new: String(localized: "New"))
 
     var body: some View {
         HStack(spacing: 12) {
@@ -83,7 +83,7 @@ struct VersionChange: View {
         }
         .softBox()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(labels.old) \(old). \(labels.new) \(new)")
+        .accessibilityLabel(String(format: String(localized: "%@ %@. %@ %@"), labels.old, old, labels.new, new))
     }
 
     private func side(_ label: String, _ version: String, _ color: Color) -> some View {

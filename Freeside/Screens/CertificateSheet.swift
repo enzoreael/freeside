@@ -53,7 +53,7 @@ struct CertificateSheet: View {
             Group {
                 switch stage {
                 case .intro: intro
-                case .signIn: ProfileFlow(app: nil, reason: "Then Apple makes your certificate") { go(.create) }
+                case .signIn: ProfileFlow(app: nil, reason: String(localized: "Then Apple makes your certificate")) { go(.create) }
                 case .create: create
                 case .full: full
                 case .pick: pick
@@ -74,24 +74,28 @@ struct CertificateSheet: View {
 
     private var intro: some View {
         VStack(spacing: 22) {
-            SheetHeader(picture: .icon("key", Palette.steel), title: "Create a certificate",
-                        text: account.isSignedIn ? "Apple makes it for \(account.shownName)" : "Apple makes it for your Apple ID")
+            SheetHeader(picture: .icon("key", Palette.steel), title: String(localized: "Create a certificate"),
+                        text: account.isSignedIn ? String(format: String(localized: "Apple makes it for %@"), account.shownName) : String(localized: "Apple makes it for your Apple ID"))
             VStack(alignment: .leading, spacing: 12) {
-                point("check", Palette.good, "Freeside uses it right away and you don't have to type in anything")
-                point("key", Palette.steel, "You see its password after and can save a copy")
-                if hadOne { point("info", Palette.warn, "It takes the place of the one you have now so save a copy of that first if you still need it") }
+                point("check", Palette.good, String(localized: "Freeside uses it right away and you don't have to type in anything"))
+                point("key", Palette.steel, String(localized: "You see its password after and can save a copy"))
+                if hadOne { point("info", Palette.warn, String(localized: "It takes the place of the one you have now so save a copy of that first if you still need it")) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
             Note(icon: "info", color: Palette.steel,
-                 text: "Freeside refreshes its own profile for the new certificate, so every app still uses that one profile.",
-                 more: "If SideStore, AltStore, Zeus or another sideloader uses a different certificate, apps it signed can stop opening or updating. Use the same certificate there, or be ready to sign those apps again.")
+                 text: String(localized: "Freeside refreshes its own profile for the new certificate, so every app still uses that one profile."),
+                 more: String(localized: """
+                    If SideStore, AltStore, Zeus or another sideloader uses a different certificate, apps it signed can stop opening or updating. \
+                    Use the same certificate there, or be ready to sign those apps again.
+                    """))
                 .softBox()
             VStack(spacing: 4) {
-                Pill(title: account.isSignedIn ? "Create certificate" : "Sign in with Apple ID", icon: account.isSignedIn ? "key" : "apple", wide: true, loud: true) {
+                Pill(title: account.isSignedIn ? String(localized: "Create certificate") : String(localized: "Sign in with Apple ID"),
+                     icon: account.isSignedIn ? "key" : "apple", wide: true, loud: true) {
                     go(account.isSignedIn ? .create : .signIn)
                 }
-                QuietButton(title: "Not now") { dismiss() }
+                QuietButton(title: String(localized: "Not now")) { dismiss() }
             }
         }
     }
@@ -108,20 +112,20 @@ struct CertificateSheet: View {
         RunView(plan: RunPlan(
             command: "create certificate",
             steps: [
-                .init(title: "Making your key", icon: "key"),
-                .init(title: "Getting the certificate", icon: "apple"),
-                .init(title: "Saving it", icon: "folder"),
-                .init(title: "Refreshing Freeside's profile", icon: "verified")
+                .init(title: String(localized: "Making your key"), icon: "key"),
+                .init(title: String(localized: "Getting the certificate"), icon: "apple"),
+                .init(title: String(localized: "Saving it"), icon: "folder"),
+                .init(title: String(localized: "Refreshing Freeside's profile"), icon: "verified")
             ],
-            finish: "Ready",
+            finish: String(localized: "Ready"),
             weakStep: 1,
-            running: "Creating your certificate",
-            line: "This only takes a moment",
-            hint: "Keep Freeside open until it's done",
-            done: "Your certificate is ready",
-            doneLine: "Freeside uses it from now on",
-            failed: "Couldn't create the certificate",
-            next: "Freeside uses it from now on",
+            running: String(localized: "Creating your certificate"),
+            line: String(localized: "This only takes a moment"),
+            hint: String(localized: "Keep Freeside open until it's done"),
+            done: String(localized: "Your certificate is ready"),
+            doneLine: String(localized: "Freeside uses it from now on"),
+            failed: String(localized: "Couldn't create the certificate"),
+            next: String(localized: "Freeside uses it from now on"),
             work: { step in
                 do {
                     try await account.makeCertificate(replacing: replaced, step: step)
@@ -154,29 +158,29 @@ struct CertificateSheet: View {
     private var full: some View {
         let mine = SigningCertificate.current()
         return VStack(spacing: 20) {
-            SheetHeader(picture: .icon("key", Palette.steel), title: "Apple has no room for another",
-                        text: "Tap the one that the new one may replace")
+            SheetHeader(picture: .icon("key", Palette.steel), title: String(localized: "Apple has no room for another"),
+                        text: String(localized: "Tap the one that the new one may replace"))
             ShortList(items: others, pick: askToReplace) { item in
-                Row(icon: "key", title: name(of: item), line: item.content != nil && item.content == mine ? "Freeside uses it now" : item.name) { Chevron() }
+                Row(icon: "key", title: name(of: item), line: item.content != nil && item.content == mine ? String(localized: "Freeside uses it now") : item.name) { Chevron() }
             }
             .pane(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             VStack(spacing: 4) {
-                Pill(title: "Use a file instead", icon: "folder", wide: true) {
+                Pill(title: String(localized: "Use a file instead"), icon: "folder", wide: true) {
                     way = .added
                     go(.pick)
                 }
-                QuietButton(title: "Cancel") { dismiss() }
+                QuietButton(title: String(localized: "Cancel")) { dismiss() }
             }
         }
     }
 
-    private func name(of item: DeveloperCertificate) -> String { item.machine.flatMap { $0.isEmpty ? nil : $0 } ?? "Certificate" }
+    private func name(of item: DeveloperCertificate) -> String { item.machine.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Certificate") }
 
     private func askToReplace(_ item: DeveloperCertificate) {
         popup = Popup(
-            icon: "key", title: "Replace this certificate?",
-            text: "Apps signed with the one from \(name(of: item)) stop opening until you sign them again. You can't undo this",
-            choices: [.init(title: "Replace it", look: .danger) {
+            icon: "key", title: String(localized: "Replace this certificate?"),
+            text: String(format: String(localized: "Apps signed with the one from %@ stop opening until you sign them again. You can't undo this"), name(of: item)),
+            choices: [.init(title: String(localized: "Replace it"), look: .danger) {
                 replaced = item
                 go(.create)
             }]
@@ -191,13 +195,13 @@ struct CertificateSheet: View {
     private var pick: some View {
         VStack(spacing: 24) {
             SheetHeader(picture: .icon("key", Palette.steel),
-                        title: needsKey ? "Now add its key" : needsCertificate ? "Now add the certificate" : "Add your certificate",
-                        text: problem?.title ?? (needsKey ? "The .key file that came with it" : needsCertificate ? "The .pem file that came with the key"
-                            : "A .p12 file or .pem and .key together"),
+                        title: needsKey ? String(localized: "Now add its key") : needsCertificate ? String(localized: "Now add the certificate") : String(localized: "Add your certificate"),
+                        text: problem?.title ?? (needsKey ? String(localized: "The .key file that came with it") : needsCertificate ? String(localized: "The .pem file that came with the key")
+                            : String(localized: "A .p12 file or .pem and .key together")),
                         isProblem: problem != nil)
             VStack(spacing: 4) {
-                Pill(title: needsKey || needsCertificate ? "Pick the other file" : "Pick a file", icon: "folder", wide: true, loud: true) { isPicking = true }
-                QuietButton(title: "Cancel") { dismiss() }
+                Pill(title: needsKey || needsCertificate ? String(localized: "Pick the other file") : String(localized: "Pick a file"), icon: "folder", wide: true, loud: true) { isPicking = true }
+                QuietButton(title: String(localized: "Cancel")) { dismiss() }
             }
         }
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
@@ -235,10 +239,10 @@ struct CertificateSheet: View {
 
     private var password: some View {
         VStack(spacing: 24) {
-            SheetHeader(picture: .icon("key", Palette.steel), title: "Certificate password",
-                        text: problem?.title ?? "You got it when you exported the file", isProblem: problem != nil)
+            SheetHeader(picture: .icon("key", Palette.steel), title: String(localized: "Certificate password"),
+                        text: problem?.title ?? String(localized: "You got it when you exported the file"), isProblem: problem != nil)
             HStack(spacing: 8) {
-                PasswordField(prompt: "Password", text: $typed, isShown: isTypedShown) { open(with: typed) }
+                PasswordField(prompt: String(localized: "Password"), text: $typed, isShown: isTypedShown) { open(with: typed) }
                 // Exported passwords are long and random, so it helps to see them.
                 ShowButton(isShown: $isTypedShown)
             }
@@ -247,8 +251,8 @@ struct CertificateSheet: View {
             .pane(in: Capsule())
             .onChange(of: typed) { problem = nil }
             VStack(spacing: 4) {
-                Pill(title: "Add certificate", wide: true, loud: true, isBusy: isOpening) { open(with: typed) }
-                QuietButton(title: "Pick another file") {
+                Pill(title: String(localized: "Add certificate"), wide: true, loud: true, isBusy: isOpening) { open(with: typed) }
+                QuietButton(title: String(localized: "Pick another file")) {
                     (locked, typed) = (nil, "")
                     go(.pick)
                 }
@@ -296,14 +300,15 @@ struct CertificateSheet: View {
     // MARK: It is there
 
     private func load() {
-        file = SigningCertificate.copy().map { ($0.data, $0.password, SigningCertificate.name(of: $0.certificate) ?? "Certificate") }
+        file = SigningCertificate.copy().map { ($0.data, $0.password, SigningCertificate.name(of: $0.certificate) ?? String(localized: "Certificate")) }
     }
 
     private var ready: some View {
         VStack(spacing: 22) {
             SheetHeader(picture: .icon(way == .shown ? "key" : "verified", way == .shown ? Palette.steel : Palette.good),
-                        title: way == .created ? "Your certificate is ready" : way == .added ? "Your certificate is added" : "Your certificate",
-                        text: file == nil ? "It can't be opened so add it again" : "Freeside uses it by itself")
+                        title: way == .created ? String(localized: "Your certificate is ready")
+                            : way == .added ? String(localized: "Your certificate is added") : String(localized: "Your certificate"),
+                        text: file == nil ? String(localized: "It can't be opened so add it again") : String(localized: "Freeside uses it by itself"))
             if let file {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -320,19 +325,19 @@ struct CertificateSheet: View {
             }
             VStack(spacing: 8) {
                 if file != nil {
-                    if way != .shown { Pill(title: "Done", wide: true, loud: true) { dismiss() } }
-                    Pill(title: hasSaved ? "Saved" : "Save a copy", icon: hasSaved ? "check" : "folder", wide: true, loud: way == .shown) { isSaving = true }
+                    if way != .shown { Pill(title: String(localized: "Done"), wide: true, loud: true) { dismiss() } }
+                    Pill(title: hasSaved ? String(localized: "Saved") : String(localized: "Save a copy"), icon: hasSaved ? "check" : "folder", wide: true, loud: way == .shown) { isSaving = true }
                 } else {
-                    Pill(title: "Add a file", icon: "folder", wide: true, loud: true) {
+                    Pill(title: String(localized: "Add a file"), icon: "folder", wide: true, loud: true) {
                         way = .added
                         go(.pick)
                     }
                 }
-                if way == .shown { QuietButton(title: "Close") { dismiss() } }
+                if way == .shown { QuietButton(title: String(localized: "Close")) { dismiss() } }
             }
         }
         .fileExporter(isPresented: $isSaving, document: file.map { CertificateDocument(data: $0.data) }, contentType: .pkcs12,
-                      defaultFilename: "Freeside Certificate") { result in
+                      defaultFilename: String(localized: "Freeside Certificate")) { result in
             switch result {
             case .success: withAnimation(Motion.glide) { hasSaved = true }
             case .failure: popup = .problem(SigningProblem.notSaved.title, SigningProblem.notSaved.text)
@@ -348,7 +353,7 @@ struct CertificateSheet: View {
                     Text(isPasswordShown ? password : String(repeating: "•", count: 12))
                         .font(.body.monospaced()).foregroundStyle(Palette.ink).lineLimit(1).minimumScaleFactor(0.5)
                         .textSelection(.enabled)
-                        .accessibilityLabel(isPasswordShown ? password : "Hidden")
+                        .accessibilityLabel(isPasswordShown ? password : String(localized: "Hidden"))
                         .contextMenu {
                             Button { copy(password) } label: { Label("Copy Password", systemImage: "doc.on.doc") }
                         }
@@ -393,10 +398,10 @@ struct CertificateCard: View {
     }
 
     var body: some View {
-        GroupCard(title: "Certificate") {
-            if hasOne { row("verified", "Your certificate", "See its password or save a copy", .show) }
-            row("plus", hasOne ? "Create a new one" : "Create with Apple ID", "Freeside uses it right away", .create)
-            row("folder", hasOne ? "Add another file" : "Add a file", "A .p12 file or .pem and .key", .add)
+        GroupCard(title: String(localized: "Certificate")) {
+            if hasOne { row("verified", String(localized: "Your certificate"), String(localized: "See its password or save a copy"), .show) }
+            row("plus", hasOne ? String(localized: "Create a new one") : String(localized: "Create with Apple ID"), String(localized: "Freeside uses it right away"), .create)
+            row("folder", hasOne ? String(localized: "Add another file") : String(localized: "Add a file"), String(localized: "A .p12 file or .pem and .key"), .add)
         }
         .disabled(ContainerRuntime.kind != nil)
         .opacity(ContainerRuntime.kind == nil ? 1 : 0.45)
