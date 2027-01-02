@@ -24,6 +24,8 @@ final class LogStore {
     private(set) var lines: [LogLine] = []
     private var captureStarted = false
     private let limit = 2500
+    private static let maxPersistentLogBytes = 8 * 1024 * 1024
+    private static let keepPersistentLogBytes = 4 * 1024 * 1024
 
     init(lines: [LogLine] = []) { self.lines = lines }
 
@@ -101,12 +103,35 @@ final class LogStore {
         let text = "\(time) \(message)\n"
         guard let data = text.data(using: .utf8) else { return }
         if let handle = try? FileHandle(forWritingTo: url) {
-            _ = try? handle.seekToEnd()
-            try? handle.write(contentsOf: data)
-            try? handle.close()
+            let end = (try? handle.seekToEnd()) ?? 0
+            if end > UInt64(Self.maxPersistentLogBytes) {
+                try? handle.close()
+                Self.trimPersistentLog(url)
+                if let trimmed = try? FileHandle(forWritingTo: url) {
+                    _ = try? trimmed.seekToEnd()
+                    try? trimmed.write(contentsOf: data)
+                    try? trimmed.close()
+                }
+            } else {
+                try? handle.write(contentsOf: data)
+                try? handle.close()
+            }
         } else {
             try? data.write(to: url, options: .atomic)
         }
+    }
+
+    /// Keep the persistent support log bounded so a stalled fallback loop
+    /// cannot grow it to tens of megabytes and freeze Copy/Share/export.
+    private static func trimPersistentLog(_ url: URL) {
+        guard let full = try? Data(contentsOf: url),
+              full.count > keepPersistentLogBytes else {
+            try? Data().write(to: url, options: .atomic)
+            return
+        }
+        let tail = full.suffix(keepPersistentLogBytes)
+        let start = tail.firstIndex(of: 0x0A).map { tail.index(after: $0) } ?? tail.startIndex
+        try? Data(tail[start...]).write(to: url, options: .atomic)
     }
 
     private static func now() -> String {
