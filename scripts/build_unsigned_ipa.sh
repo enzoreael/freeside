@@ -15,6 +15,12 @@ IPA_PATH="$OUT_DIR/Freeside.ipa"
 LOG="${TMPDIR:-/tmp}/freeside_unsigned_build.log"
 
 echo "==> Building Freeside (unsigned)"
+# Surface toolchain info as annotations so CI failures are diagnosable
+# without opening the (login-gated) raw logs.
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    echo "::notice title=Toolchain::$(xcodebuild -version | tr '\n' ' ')"
+    echo "::notice title=iPhoneOS SDK::$(xcodebuild -showsdks 2>/dev/null | grep -i iphoneos | tr '\n' ';')"
+fi
 xcodebuild \
     -project "$ROOT/Freeside.xcodeproj" \
     -scheme Freeside \
@@ -30,6 +36,11 @@ xcodebuild \
     > "$LOG" 2>&1 || {
         echo "xcodebuild failed; last lines:" >&2
         tail -60 "$LOG" >&2
+        if [ -n "${GITHUB_ACTIONS:-}" ]; then
+            grep -E 'error:|BUILD FAILED|SDK|toolchain|Command .* failed' "$LOG" | head -20 | while IFS= read -r line; do
+                echo "::error title=xcodebuild::${line//%/%25}"
+            done
+        fi
         exit 1
     }
 
