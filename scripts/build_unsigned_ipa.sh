@@ -91,6 +91,25 @@ rm -f "$OUT_DIR/Payload/$APP_NAME/embedded.mobileprovision" \
       "$OUT_DIR/Payload/$APP_NAME/signing_cert.pem" \
       "$OUT_DIR/Payload/$APP_NAME/signing_key.pem"
 
+# Embed placeholder keychain-access-groups entitlement via ad-hoc signature so
+# sideloaders (SideStore / AltStore) expand $(AppIdentifierPrefix)* to <TEAMID>.*
+# during re-signing, matching mient's installd SPI entitlement check (#80).
+ENT_PLIST="$OUT_DIR/freeside_adhoc_entitlements.plist"
+cat > "$ENT_PLIST" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)*</string>
+	</array>
+</dict>
+</plist>
+EOF
+/usr/bin/codesign -f -s - --entitlements "$ENT_PLIST" "$OUT_DIR/Payload/$APP_NAME"
+rm -f "$ENT_PLIST"
+
 (cd "$OUT_DIR" && /usr/bin/zip -qry "$IPA_PATH" Payload)
 rm -rf "$OUT_DIR/Payload"
 echo "==> Built $IPA_PATH"
