@@ -24,7 +24,7 @@ jobs:
           xcodebuild -showsdks | grep -i iphoneos || true
 
       - name: Build unsigned IPA
-        run: ./scripts/build_unsigned_ipa.sh
+        run: bash  ./scripts/build_unsigned_ipa.sh
 
       - name: Verify localization is inside the IPA
         run: |
