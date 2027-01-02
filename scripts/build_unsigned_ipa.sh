@@ -91,18 +91,22 @@ rm -f "$OUT_DIR/Payload/$APP_NAME/embedded.mobileprovision" \
       "$OUT_DIR/Payload/$APP_NAME/signing_cert.pem" \
       "$OUT_DIR/Payload/$APP_NAME/signing_key.pem"
 
-# Embed placeholder keychain-access-groups entitlement via ad-hoc signature so
-# sideloaders (SideStore / AltStore) expand $(AppIdentifierPrefix)* to <TEAMID>.*
-# during re-signing, matching mient's installd SPI entitlement check (#80).
+# Embed placeholder keychain-access-groups entitlement with a 10-char dummy Team ID
+# prefix via ad-hoc signature so sideloaders (SideStore / AltStore) replace the
+# prefix with the real Team ID during re-signing, matching mient's check (#80).
 ENT_PLIST="$OUT_DIR/freeside_adhoc_entitlements.plist"
 cat > "$ENT_PLIST" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>application-identifier</key>
+	<string>ABCDE12345.com.freeside.app</string>
+	<key>com.apple.developer.team-identifier</key>
+	<string>ABCDE12345</string>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>$(AppIdentifierPrefix)*</string>
+		<string>ABCDE12345.*</string>
 	</array>
 </dict>
 </plist>
