@@ -11,15 +11,18 @@ struct Steel: View {
 
     var body: some View {
         GeometryReader { space in
-            let size = space.size
-            let angle = 165 * Double.pi / 180
-            let half = (size.width * abs(sin(angle)) + size.height * abs(cos(angle))) / 2
-            let x = half * sin(angle) / max(size.width, 1)
-            let y = half * -cos(angle) / max(size.height, 1)
+            let width: Double = space.size.width
+            let height: Double = space.size.height
+            let angle: Double = 165 * Double.pi / 180
+            let spanX: Double = width * abs(sin(angle))
+            let spanY: Double = height * abs(cos(angle))
+            let half: Double = (spanX + spanY) / 2
+            let offsetX: Double = half * sin(angle) / max(width, 1)
+            let offsetY: Double = half * -cos(angle) / max(height, 1)
             LinearGradient(
                 stops: Self.stops,
-                startPoint: UnitPoint(x: 0.5 - x, y: 0.5 - y),
-                endPoint: UnitPoint(x: 0.5 + x, y: 0.5 + y)
+                startPoint: UnitPoint(x: 0.5 - offsetX, y: 0.5 - offsetY),
+                endPoint: UnitPoint(x: 0.5 + offsetX, y: 0.5 + offsetY)
             )
         }
         .accessibilityHidden(true)
