@@ -12,7 +12,7 @@ struct Source: Identifiable, Hashable, Codable {
     var readAt: Date
 
     var id: String { address }
-    var count: String { apps.count == 1 ? "1 app" : "\(apps.count) apps" }
+    var count: String { apps.count == 1 ? "1 app" : L("%lld apps", apps.count) }
 }
 
 struct SourceApp: Identifiable, Hashable, Codable {
@@ -37,9 +37,9 @@ struct SourceApp: Identifiable, Hashable, Codable {
         let maker = developer.flatMap { $0.isEmpty ? nil : $0 }
         let number = version.flatMap { $0.isEmpty ? nil : $0 }
         return switch (number, maker) {
-        case let (number?, maker?): "\(number) by \(maker)"
-        case let (number?, nil): "Version \(number)"
-        case let (nil, maker?): "By \(maker)"
+        case let (number?, maker?): L("%@ by %@", number, maker)
+        case let (number?, nil): L("Version %@", number)
+        case let (nil, maker?): L("By %@", maker)
         case (nil, nil): ""
         }
     }

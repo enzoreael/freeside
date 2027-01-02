@@ -75,6 +75,13 @@ PLIST="$OUT_DIR/Payload/$APP_NAME/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$PLIST"
 
+# Simplified Chinese localization ships in zh-Hans.lproj; declare it so
+# iOS picks it when the iPhone language is Chinese.
+/usr/libexec/PlistBuddy -c "Delete :CFBundleLocalizations" "$PLIST" >/dev/null 2>&1 || true
+/usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations array" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations:0 string en" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations:1 string zh-Hans" "$PLIST"
+
 # Embed the runtime libraries the engine loads at runtime.
 mkdir -p "$OUT_DIR/Payload/$APP_NAME/Frameworks"
 cp "$ROOT/ThirdParty/ios-arm64e/frameworks/libxpf.dylib" "$OUT_DIR/Payload/$APP_NAME/Frameworks/"

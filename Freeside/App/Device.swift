@@ -17,7 +17,7 @@ enum ContainerRuntime {
 
         var place: String { self == .unknown ? "another app" : name }
 
-        var notice: String { "Freeside doesn't work inside \(place)\nInstall it with SideStore, AltStore or Zeus" }
+        var notice: String { L("Freeside doesn't work inside %@\nInstall it with SideStore, AltStore or Zeus", place) }
     }
 
     static var kind: Kind? {

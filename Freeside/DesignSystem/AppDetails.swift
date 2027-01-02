@@ -14,7 +14,7 @@ struct Shots: View {
                 ForEach(Array(addresses.enumerated()), id: \.offset) { index, address in
                     Button { opened = Opened(id: index) } label: { Shot(address: address) }
                         .buttonStyle(Pressable())
-                        .accessibilityLabel("Screenshot \(index + 1) of \(addresses.count)")
+                        .accessibilityLabel(L("Screenshot %lld of %lld", index + 1, addresses.count))
                 }
             }
         }
@@ -68,7 +68,7 @@ private struct ShotViewer: View {
             TabView(selection: $page) {
                 ForEach(Array(addresses.enumerated()), id: \.offset) { index, address in
                     LargeShot(address: address).tag(index)
-                        .accessibilityLabel("Screenshot \(index + 1) of \(addresses.count)")
+                        .accessibilityLabel(L("Screenshot %lld of %lld", index + 1, addresses.count))
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: addresses.count > 1 ? .always : .never))
@@ -150,7 +150,7 @@ struct LongText: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 }
                 }
             if full > short + 1 {
-                Button(isOpen ? "Less" : "More") { withAnimation(Motion.glide) { isOpen.toggle() } }
+                Button(LocalizedStringKey(isOpen ? "Less" : "More")) { withAnimation(Motion.glide) { isOpen.toggle() } }
                     .font(TextStyle.line.font.weight(.semibold))
                     .foregroundStyle(Palette.ink)
                     .buttonStyle(Pressable())
@@ -178,18 +178,18 @@ struct QuickFacts: View {
         if facts.isEmpty {
             EmptyView()
         } else if textSize.isAccessibilitySize {
-            GroupCard { ForEach(facts) { fact in Row(title: fact.label) { Text(fact.value).style(.line, fact.color) } } }
+            GroupCard { ForEach(facts) { fact in Row(title: fact.label) { Text(LocalizedStringKey(fact.value)).style(.line, fact.color) } } }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 ForEach(facts) { fact in
                     VStack(spacing: 3) {
-                        Text(fact.value).font(.body.weight(.semibold)).foregroundStyle(fact.color)
+                        Text(LocalizedStringKey(fact.value)).font(.body.weight(.semibold)).foregroundStyle(fact.color)
                             .lineLimit(1).minimumScaleFactor(0.65)
-                        Text(fact.label).font(.footnote).foregroundStyle(Palette.quiet).lineLimit(1)
+                        Text(LocalizedStringKey(fact.label)).font(.footnote).foregroundStyle(Palette.quiet).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(fact.label)
+                    .accessibilityLabel(LocalizedStringKey(fact.label))
                     .accessibilityValue(fact.value)
                 }
             }

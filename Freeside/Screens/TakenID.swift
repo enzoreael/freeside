@@ -38,15 +38,15 @@ struct TakenID: View {
     var body: some View {
         let name = blocker.shownName
         VStack(spacing: 22) {
-            RunHeader(title: isSameApp ? "Update \(name)?" : "Replace \(name)?",
+            RunHeader(title: isSameApp ? L("Update %@?", name) : L("Replace %@?", name),
                       line: isSameApp ? "You installed it with another certificate" : "It has the same Bundle ID", detail: app.shownBundle) {
                 RunEmblem(art: app.shownArt, name: app.shownName, pace: .empty, state: .running)
             }
             if isSameApp, let new = app.update, new != app.version { VersionChange(old: app.version, new: new) }
-            Note(icon: "info", color: Palette.steel, text: "Freeside keeps the data in \(name)", more: "It backs up the old copy, replaces it and puts everything back")
+            Note(icon: "info", color: Palette.steel, text: L("Freeside keeps the data in %@", name), more: "It backs up the old copy, replaces it and puts everything back")
                 .softBox()
             VStack(spacing: 4) {
-                Pill(title: isSameApp ? "Update \(name)" : "Replace \(name)", icon: "update", wide: true, loud: true, action: replace)
+                Pill(title: isSameApp ? L("Update %@", name) : L("Replace %@", name), icon: "update", wide: true, loud: true, action: replace)
                 Group {
                     if let openOptions { Pill(title: "Install options", icon: "options", wide: true, action: openOptions) }
                     else { Pill(title: "Keep both", icon: "copy", wide: true, action: addSecond) }

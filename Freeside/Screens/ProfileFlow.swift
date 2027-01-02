@@ -129,7 +129,7 @@ struct ProfileFlow: View {
             case .code: enterCode.transition(.blurReplace)
             case .choose: if let app { choose(app).transition(.blurReplace) }
             case .pair:
-                PairingSteps(next: base ? "Then Freeside makes its profile" : app.map { "Now \($0.shownName) gets its profile" }, leave: { dismiss() }) {
+                PairingSteps(next: base ? "Then Freeside makes its profile" : app.map { L("Now %@ gets its profile", $0.shownName) }, leave: { dismiss() }) {
                     guard app != nil else { return dismiss() }
                     withAnimation(Motion.glide) { stage = .create }
                 } header: { title, line, isProblem in header(title, line, isProblem) }
@@ -171,7 +171,7 @@ struct ProfileFlow: View {
         let isStuck = cost == .tooMuch
         let title: String = if isStuck { "No App IDs left" }
             else if base { "One profile for every app" }
-            else { "A profile just for \(name)" }
+            else { L("A profile just for %@", name) }
         let line: String = if isStuck { "New ones come in a few days" }
             else if base { "Freeside's own profile is made for your current certificate" }
             else { "This is optional and you can skip it" }
@@ -182,8 +182,8 @@ struct ProfileFlow: View {
                     if !isStuck { point("check", Palette.good, "The exploit signs every app with this one profile, so you never need one for each app") }
                     point("info", Palette.steel, "Uses Freeside's own App ID again, so it costs nothing when Apple knows it")
                 } else {
-                    if !isStuck { point("check", Palette.good, "Helps when Now Playing or saved passwords don't work in \(name)") }
-                    point("info", Palette.steel, "If \(name) works fine you don't need it")
+                    if !isStuck { point("check", Palette.good, L("Helps when Now Playing or saved passwords don't work in %@", name)) }
+                    point("info", Palette.steel, L("If %@ works fine you don't need it", name))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -197,7 +197,7 @@ struct ProfileFlow: View {
                     else if others.isEmpty { Pill(title: "OK", wide: true, loud: true) { dismiss() } }
                     if without != nil || !others.isEmpty { QuietButton(title: "Not now") { dismiss() } }
                 } else {
-                    Pill(title: account.isSignedIn ? (base ? "Create the Freeside profile" : "Create profile for \(name)") : "Sign in with Apple ID",
+                    Pill(title: account.isSignedIn ? (base ? "Create the Freeside profile" : L("Create profile for %@", name)) : "Sign in with Apple ID",
                          icon: account.isSignedIn ? "verified" : "apple",
                          wide: true, loud: true) { withAnimation(Motion.glide) { stage = account.isSignedIn ? ready : .signIn } }
                     if account.isSignedIn, !others.isEmpty { useAnother(loud: false).padding(.top, 4) }
@@ -217,10 +217,10 @@ struct ProfileFlow: View {
     private func choose(_ app: AppItem) -> some View {
         let own = account.cost(of: SigningProfiles.shared.appID(for: app.bundle))
         return VStack(spacing: 20) {
-            header("Choose an App ID", "\(app.shownName) installs with the one you tap")
+            header("Choose an App ID", L("%@ installs with the one you tap", app.shownName))
             if own != .tooMuch {
                 Button { pick("") } label: {
-                    choice(app.shownArt, app.shownName, own == .none ? "Its own" : "A new one for \(app.shownName)",
+                    choice(app.shownArt, app.shownName, own == .none ? "Its own" : L("A new one for %@", app.shownName),
                            own == .none ? "You have it already" : costLine(own), isChosen: chosen.isEmpty)
                 }
                 .buttonStyle(Pressable())
@@ -256,8 +256,8 @@ struct ProfileFlow: View {
     private func pick(_ id: String) {
         // iOS knows apps by their ID, so the one that has it now would be gone.
         if !id.isEmpty, let original, let there = library.installed(with: id, except: original) {
-            popup = Popup(picture: (there.shownArt, there.shownName), title: "Replace \(there.shownName)?",
-                          text: "It's on this iPhone with this App ID and \(original.shownName) takes its place",
+            popup = Popup(picture: (there.shownArt, there.shownName), title: L("Replace %@?", there.shownName),
+                          text: L("It's on this iPhone with this App ID and %@ takes its place", original.shownName),
                           detail: id, choices: [.init(title: "Use it anyway") { take(id) }])
         } else { take(id) }
     }
@@ -277,7 +277,7 @@ struct ProfileFlow: View {
     private func point(_ icon: String, _ color: Color, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Icon(icon, size: 19).foregroundStyle(color).padding(.top, 1)
-            Text(text).style(.line, Palette.ink).fixedSize(horizontal: false, vertical: true)
+            Text(LocalizedStringKey(text)).style(.line, Palette.ink).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -286,7 +286,7 @@ struct ProfileFlow: View {
 
     private var signIn: some View {
         VStack(spacing: 20) {
-            header("Sign in with Apple ID", triesAnother ? "Trying another way" : app.map { "Apple creates a profile for \($0.shownName)" } ?? reason)
+            header("Sign in with Apple ID", triesAnother ? "Trying another way" : app.map { L("Apple creates a profile for %@", $0.shownName) } ?? reason)
             VStack(spacing: 0) {
                 TextField("Email", text: $email, prompt: Text("Email").foregroundStyle(Palette.faint))
                     .style(.row)
@@ -431,22 +431,22 @@ struct ProfileFlow: View {
 
     // MARK: The profile
 
-    static func count(_ number: Int) -> String { number == 0 ? "no App IDs" : number == 1 ? "1 App ID" : "\(number) App IDs" }
+    static func count(_ number: Int) -> String { number == 0 ? L("no App IDs") : number == 1 ? L("1 App ID") : L("%lld App IDs", number) }
 
     private func costLine(_ cost: AppleAccount.Cost) -> String {
-        if case .one(let left) = cost { "Uses 1 of your \(Self.count(left))" } else { "This only takes a moment" }
+        if case .one(let left) = cost { L("Uses 1 of your %@", Self.count(left)) } else { "This only takes a moment" }
     }
 
     private func create(_ app: AppItem) -> some View {
         let name = targetName
         let step1: RunPlan.Step = if base || chosen.isEmpty {
-            .init(title: "Adding \(name)", icon: "apps")
+            .init(title: L("Adding %@", name), icon: "apps")
         } else {
-            .init(title: "Using the App ID of \(account.name(of: chosen) ?? "another app")", icon: "id")
+            .init(title: L("Using the App ID of %@", account.name(of: chosen) ?? L("another app")), icon: "id")
         }
         let doneLine: String = if base { "Every app uses it from now on" }
             else if account.hasLimit {
-                isReused && account.left == 0 ? "It didn't use up a new one" : "You \(isReused ? "still " : "")have \(Self.count(account.left)) left this week"
+                isReused && account.left == 0 ? "It didn't use up a new one" : isReused ? L("You still have %@ left this week", Self.count(account.left)) : L("You have %@ left this week", Self.count(account.left))
             } else { "Freeside uses it by itself from now on" }
         return RunView(plan: RunPlan(
             art: app.shownArt,
@@ -461,11 +461,11 @@ struct ProfileFlow: View {
             running: "Creating a profile",
             line: costLine(cost),
             detail: targetAppID,
-            hint: waiting.map { "\($0) right after that" } ?? "Keep Freeside open until it's done",
-            done: base ? "Freeside's profile is ready" : "\(name) has its profile",
+            hint: waiting.map { L("%@ right after that", $0) } ?? "Keep Freeside open until it's done",
+            done: base ? "Freeside's profile is ready" : L("%@ has its profile", name),
             doneLine: doneLine,
             failed: "Couldn't create the profile",
-            next: next ?? waiting.map { "\($0) now" },
+            next: next ?? waiting.map { L("%@ now", $0) },
             work: Samples.isOn ? nil : { step in
                 if base {
                     _ = try await account.ensureBaseProfile(step: step)
@@ -545,11 +545,11 @@ struct AppIDCost: View {
         case .one(let left):
             VStack(spacing: 10) {
                 VersionChange(old: "\(left)", new: "\(left - 1)", labels: ("App IDs now", "After this"))
-                Text("Free accounts get \(AppleAccount.limit) new App IDs every 7 days").font(.footnote).foregroundStyle(Palette.quiet)
+                Text(L("Free accounts get %lld new App IDs every 7 days", AppleAccount.limit)).font(.footnote).foregroundStyle(Palette.quiet)
                     .multilineTextAlignment(.center)
             }
         case .unknown:
-            Note(icon: "id", color: Palette.steel, text: "Uses 1 of your \(AppleAccount.limit) weekly App IDs", more: "An App ID already on your account costs nothing").softBox()
+            Note(icon: "id", color: Palette.steel, text: L("Uses 1 of your %lld weekly App IDs", AppleAccount.limit), more: "An App ID already on your account costs nothing").softBox()
         case .tooMuch:
             Note(icon: "id", color: Palette.warn, text: "A new App ID needs 1 slot and you have none left", more: "Reuse an App ID already on your account or install without it").softBox()
         }

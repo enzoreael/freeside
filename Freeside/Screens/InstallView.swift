@@ -25,9 +25,9 @@ struct InstallSheet: View {
         /// What happens once device access runs: "Dune installs".
         var coming: String {
             switch self {
-            case .app(let app, let job): "\(app.shownName) \(job == .install ? "installs" : "updates")"
+            case .app(let app, let job): job == .install ? L("%@ installs", app.shownName) : L("%@ updates", app.shownName)
             case .updates: "Your apps update"
-            case .uninstall(let app): "\(app.shownName) is uninstalled"
+            case .uninstall(let app): L("%@ is uninstalled", app.shownName)
             }
         }
 
@@ -112,7 +112,7 @@ struct InstallSheet: View {
                 } else {
                     log.add("Couldn't uninstall \(app.shownName)", .error)
                     popup = Popup(
-                        title: "Couldn't uninstall \(app.shownName)",
+                        title: L("Couldn't uninstall %@", app.shownName),
                         text: Problem.accessFailed.text,
                         choices: [.init(title: "OK") { dismiss() }],
                         cancel: nil
@@ -315,7 +315,7 @@ struct InstallSheet: View {
     }
 
     private func pickLine(_ file: AppItem) -> String {
-        [file.version.isEmpty ? nil : "Version \(file.version)", file.size]
+        [file.version.isEmpty ? nil : L("Version %@", file.version), file.size]
             .compactMap(\.self).joined(separator: " · ")
     }
 
@@ -336,20 +336,20 @@ struct InstallSheet: View {
         let comparison: (title: String, text: String, button: String, job: Job, change: (old: String, new: String)?)
         if let match {
             if stored.version.isEmpty || match.version.isEmpty {
-                comparison = ("\(match.shownName) is already installed",
+                comparison = (L("%@ is already installed", match.shownName),
                               "The version of this copy isn't known", "Install again", .install, nil)
             } else if AppLibrary.isNewer(incoming, than: match.version) {
-                comparison = ("Update \(match.shownName)?", "Everything saved in the app stays",
+                comparison = (L("Update %@?", match.shownName), "Everything saved in the app stays",
                               "Update", .update, (match.version, incoming))
             } else if AppLibrary.isNewer(match.version, than: incoming) {
-                comparison = ("Go back to an older \(match.shownName)?", "It may not open what the newer one saved",
+                comparison = (L("Go back to an older %@?", match.shownName), "It may not open what the newer one saved",
                               "Go back", .update, (match.version, incoming))
             } else {
-                comparison = ("\(match.shownName) is already installed", "This is the same version",
+                comparison = (L("%@ is already installed", match.shownName), "This is the same version",
                               "Install again", .install, nil)
             }
         } else {
-            comparison = ("\(app.shownName) is in your library", facts(app), "Install", .install, nil)
+            comparison = (L("%@ is in your library", app.shownName), facts(app), "Install", .install, nil)
         }
         return VStack(spacing: 24) {
             header(app, comparison.title, comparison.text)
@@ -369,7 +369,7 @@ struct InstallSheet: View {
             VStack(spacing: 8) {
                 if need == .access {
                     StartsFirst()
-                    Pill(title: "Start and \(comparison.button.lowercased())", icon: "access", wide: true, loud: true) {
+                    Pill(title: L("Start and %@", L(comparison.button.lowercased())), icon: "access", wide: true, loud: true) {
                         start(.app(app, comparison.job))
                     }
                 } else if need == .signing {
@@ -393,7 +393,7 @@ struct InstallSheet: View {
     private func start(_ work: Work) { withAnimation(Motion.glide) { step = .access(work) } }
 
     private func facts(_ app: AppItem) -> String {
-        [app.shownVersion.isEmpty ? nil : "Version \(app.shownVersion)", app.size]
+        [app.shownVersion.isEmpty ? nil : L("Version %@", app.shownVersion), app.size]
             .compactMap(\.self).joined(separator: " · ")
     }
 
@@ -425,11 +425,11 @@ struct InstallSheet: View {
             switch need {
             case .signing:
                 heading(work, "Set up signing first", isUninstall
-                        ? "Freeside needs your certificate to uninstall \(name)"
-                        : "\(name) \(app == nil ? "need" : "needs") your certificate to run on this iPhone")
+                        ? L("Freeside needs your certificate to uninstall %@", name)
+                        : app == nil ? L("Your apps need your certificate to run on this iPhone") : L("%@ needs your certificate to run on this iPhone", name))
                 choices("Set Up Signing") { extra = .signing }
             case .access where isUninstall:
-                heading(work, "Uninstall \(name)?", app?.freesideInstalled == true
+                heading(work, L("Uninstall %@?", name), app?.freesideInstalled == true
                     ? "Everything saved in the app goes too. The IPA stays in your library"
                     : "Everything saved in the app goes too")
                 VStack(spacing: 8) {
@@ -438,10 +438,10 @@ struct InstallSheet: View {
                     QuietButton(title: "Cancel") { dismiss() }
                 }
             case .access:
-                heading(work, "Start device access first", "\(work.coming) right after that")
-                choices("Start and \(verb)", icon: "access") { start(work) }
+                heading(work, "Start device access first", L("%@ right after that", work.coming))
+                choices(L("Start and %@", L(verb)), icon: "access") { start(work) }
             case .restart:
-                heading(work, "Restart your iPhone first", "Then start device access and \(verb) \(app == nil ? "your apps" : name)")
+                heading(work, "Restart your iPhone first", L("Then start device access and %@ %@", L(verb), app == nil ? L("your apps") : name))
                 choices("Restart iPhone", icon: "refresh") {
                     popup = .restart {
                         log.add("$ restart", .command)
@@ -456,10 +456,10 @@ struct InstallSheet: View {
                     }
                 }
             case .system:
-                heading(work, "This iOS version isn't supported", "Freeside works on \(Device.supportedRange) and you have \(device.osVersion)")
+                heading(work, "This iOS version isn't supported", L("Freeside works on %@ and you have %@", Device.supportedRange, device.osVersion))
                 Pill(title: "OK", wide: true, loud: true) { dismiss() }
             case .container(let kind):
-                heading(work, "Freeside can't install from here", "Install it outside of \(kind.place) with SideStore, AltStore or Zeus")
+                heading(work, "Freeside can't install from here", L("Install it outside of %@ with SideStore, AltStore or Zeus", kind.place))
                 Pill(title: "OK", wide: true, loud: true) { dismiss() }
             }
         }
@@ -492,13 +492,13 @@ struct InstallSheet: View {
         let tweaks = source.options.tweaks
         let finishedLine: String
         if isUpdate {
-            finishedLine = "You have version \(targetVersion) now"
+            finishedLine = L("You have version %@ now", targetVersion)
         } else if tweaks.isEmpty {
             finishedLine = "You find it on your Home Screen"
         } else if tweaks.count == 1 {
-            finishedLine = "\(tweaks[0]) is in it"
+            finishedLine = L("%@ is in it", tweaks[0])
         } else {
-            finishedLine = "\(tweaks.count) tweaks are in it"
+            finishedLine = L("%lld tweaks are in it", tweaks.count)
         }
         return RunView(plan: RunPlan(
             art: app.shownArt,
@@ -506,13 +506,13 @@ struct InstallSheet: View {
             command: "\(job.rawValue.lowercased()) \(app.shownName)",
             steps: steps,
             weakStep: source.options.tweaks.isEmpty ? 1 : 2,
-            running: "\(job.doing) \(app.shownName)",
-            line: job == .update && app.update != nil ? "Version \(app.version) to \(app.update ?? "")" : facts(source),
+            running: L("%@ %@", job.doing, app.shownName),
+            line: job == .update && app.update != nil ? L("Version %@ to %@", app.version, app.update ?? "") : facts(source),
             detail: app.shownBundle,
             hint: "Keep Freeside open until it's done",
-            done: isUpdate ? "\(app.shownName) is updated" : "\(app.shownName) is installed",
+            done: isUpdate ? L("%@ is updated", app.shownName) : L("%@ is installed", app.shownName),
             doneLine: finishedLine,
-            failed: "Couldn't \(job.rawValue.lowercased()) \(app.shownName)",
+            failed: L("Couldn't %@ %@", L(job.rawValue.lowercased()), app.shownName),
             button: "Open",
             onButton: {
                 if let bundleID = DeviceService.shared.lastInstalledBundleID {
@@ -575,10 +575,10 @@ struct InstallSheet: View {
             command: "update all",
             steps: apps.map { .init(title: $0.shownName, app: ($0.shownArt, $0.shownName), detail: $0.shownBundle) },
             weakStep: 0,
-            running: "Updating \(apps.count) apps",
+            running: L("Updating %lld apps", apps.count),
             hint: "Keep Freeside open until it's done",
             done: "Your apps are up to date",
-            doneLine: apps.count == 1 ? "1 app is updated" : "\(apps.count) apps are updated",
+            doneLine: apps.count == 1 ? "1 app is updated" : L("%lld apps are updated", apps.count),
             failed: "Couldn't update your apps",
             operation: { progress in
                 guard device.isRunning else {
@@ -617,10 +617,10 @@ struct InstallSheet: View {
                 }
                 if let first = failures.first {
                     let names = failures.map(\.app.shownName).formatted(.list(type: .and))
-                    let title = failures.count == 1 ? "Couldn't update \(names)" : "Couldn't update \(failures.count) apps"
+                    let title = failures.count == 1 ? L("Couldn't update %@", names) : L("Couldn't update %lld apps", failures.count)
                     let line = failures.count == 1
                         ? first.problem.text
-                        : "\(names) couldn't update. The others are done"
+                        : L("%@ couldn't update. The others are done", names)
                     throw ProblemError(problem: first.problem, technical: "Update all failed for \(names)",
                                        title: title, line: line)
                 }
@@ -637,7 +637,7 @@ struct InstallSheet: View {
             weakStep: 1,
             running: "Refreshing your apps",
             done: "Your list is fresh",
-            doneLine: count == 0 ? "There are no updates right now" : count == 1 ? "1 update is waiting for you" : "\(count) updates are waiting for you",
+            doneLine: count == 0 ? "There are no updates right now" : count == 1 ? "1 update is waiting for you" : L("%lld updates are waiting for you", count),
             failed: "Couldn't refresh your apps",
             operation: { progress in
                 progress(0)
@@ -767,7 +767,7 @@ struct StartsFirst: View {
         let cost = app.map { AppleAccount.shared.cost(of: SigningProfiles.shared.appID(for: $0)) }
         switch cost {
         case nil: self.init()
-        case .one(let left): self.init(text: "Creates its profile first and uses 1 of your \(ProfileFlow.count(left))")
+        case .one(let left): self.init(text: L("Creates its profile first and uses 1 of your %@", ProfileFlow.count(left)))
         case .some(.none): self.init(text: "Creates its profile first")
         case .unknown: self.init(text: "Creates its profile first and uses 1 App ID")
         case .tooMuch: self.init(text: "It needs 1 App ID and you have none left this week")
@@ -775,7 +775,7 @@ struct StartsFirst: View {
     }
 
     var body: some View {
-        Text(text).font(.footnote).foregroundStyle(Palette.quiet)
+        Text(LocalizedStringKey(text)).font(.footnote).foregroundStyle(Palette.quiet)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)

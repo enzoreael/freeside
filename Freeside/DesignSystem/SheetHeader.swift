@@ -49,8 +49,8 @@ struct SheetHeader: View {
         VStack(spacing: 16) {
             emblem
             VStack(spacing: 6) {
-                Text(title).style(.heading).accessibilityAddTraits(.isHeader)
-                if let text, !text.isEmpty { Text(text).style(.row, isProblem ? Palette.fail : Palette.quiet)
+                Text(LocalizedStringKey(title)).style(.heading).accessibilityAddTraits(.isHeader)
+                if let text, !text.isEmpty { Text(LocalizedStringKey(text)).style(.row, isProblem ? Palette.fail : Palette.quiet)
                     .lineLimit(isProblem && !textSize.isAccessibilitySize ? 1 : nil)
                     .minimumScaleFactor(isProblem ? 0.75 : 1) }
             }
@@ -83,13 +83,13 @@ struct VersionChange: View {
         }
         .softBox()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(labels.old) \(old). \(labels.new) \(new)")
+        .accessibilityLabel(L("%@ %@. %@ %@", L(labels.old), old, L(labels.new), new))
     }
 
     private func side(_ label: String, _ version: String, _ color: Color) -> some View {
         VStack(spacing: 2) {
             Text(version).font(.title3.weight(.semibold)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.footnote).foregroundStyle(Palette.quiet)
+            Text(LocalizedStringKey(label)).font(.footnote).foregroundStyle(Palette.quiet)
         }
         .frame(maxWidth: .infinity)
     }

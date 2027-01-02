@@ -40,7 +40,7 @@ final class SourceLibrary {
         let old = sources.remove(at: index)
         silent.remove(source.address)
         save()
-        gone = Gone(text: "\(old.name) is removed") { [weak self] in
+        gone = Gone(text: L("%@ is removed", old.name)) { [weak self] in
             guard let self, !sources.contains(where: { $0.address == old.address }) else { return }
             sources.insert(old, at: min(index, sources.count))
             save()

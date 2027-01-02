@@ -38,7 +38,7 @@ private struct GlidingTitle: ViewModifier {
                 if scroll.pull != pull { scroll.pull = pull }
             }
             .scrollTargetBehavior(Settles(scroll: scroll))
-            .navigationTitle(title)
+            .navigationTitle(LocalizedStringKey(title))
             .toolbarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .principal) { Label(title: title, scroll: scroll) } }
     }
@@ -49,7 +49,7 @@ private struct GlidingTitle: ViewModifier {
 
         var body: some View {
             // The small title holds the place in the middle, the large one is drawn from there.
-            Text(title).font(.headline).lineLimit(1).fixedSize().hidden()
+            Text(LocalizedStringKey(title)).font(.headline).lineLimit(1).fixedSize().hidden()
                 .overlay {
                     GeometryReader { space in
                         let small = space.frame(in: .global)
@@ -59,7 +59,7 @@ private struct GlidingTitle: ViewModifier {
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(title)
+                .accessibilityLabel(LocalizedStringKey(title))
                 .accessibilityAddTraits(.isHeader)
         }
     }
@@ -78,7 +78,7 @@ private struct GlidingTitle: ViewModifier {
             let size = width > 0 ? small.width / width : 0.5
             let scale = 1 + (size - 1) * way + min(pull / 900, 0.12)
             let start = Metrics.margin + width * scale / 2
-            Text(title).font(.largeTitle.bold()).foregroundStyle(Palette.ink).lineLimit(1).fixedSize()
+            Text(LocalizedStringKey(title)).font(.largeTitle.bold()).foregroundStyle(Palette.ink).lineLimit(1).fixedSize()
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 .scaleEffect(scale)
                 .offset(x: (start - small.midX) * (1 - way))

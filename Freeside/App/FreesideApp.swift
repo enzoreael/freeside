@@ -175,7 +175,7 @@ struct RootView: View {
     private var tabs: some View {
         TabView(selection: $tab) {
             ForEach(AppTab.allCases, id: \.self) { tab in
-                Tab(tab.rawValue, image: "Icons/\(tab.rawValue.lowercased())", value: tab) {
+                Tab(LocalizedStringKey(tab.rawValue), image: "Icons/\(tab.rawValue.lowercased())", value: tab) {
                     NavigationStack {
                         switch tab {
                         case .home: HomeView()

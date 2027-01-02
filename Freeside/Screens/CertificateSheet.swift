@@ -75,7 +75,7 @@ struct CertificateSheet: View {
     private var intro: some View {
         VStack(spacing: 22) {
             SheetHeader(picture: .icon("key", Palette.steel), title: "Create a certificate",
-                        text: account.isSignedIn ? "Apple makes it for \(account.shownName)" : "Apple makes it for your Apple ID")
+                        text: account.isSignedIn ? L("Apple makes it for %@", account.shownName) : "Apple makes it for your Apple ID")
             VStack(alignment: .leading, spacing: 12) {
                 point("check", Palette.good, "Freeside uses it right away and you don't have to type in anything")
                 point("key", Palette.steel, "You see its password after and can save a copy")
@@ -99,7 +99,7 @@ struct CertificateSheet: View {
     private func point(_ icon: String, _ color: Color, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Icon(icon, size: 19).foregroundStyle(color).padding(.top, 1)
-            Text(text).style(.line, Palette.ink).fixedSize(horizontal: false, vertical: true)
+            Text(LocalizedStringKey(text)).style(.line, Palette.ink).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -175,7 +175,7 @@ struct CertificateSheet: View {
     private func askToReplace(_ item: DeveloperCertificate) {
         popup = Popup(
             icon: "key", title: "Replace this certificate?",
-            text: "Apps signed with the one from \(name(of: item)) stop opening until you sign them again. You can't undo this",
+            text: L("Apps signed with the one from %@ stop opening until you sign them again. You can't undo this", name(of: item)),
             choices: [.init(title: "Replace it", look: .danger) {
                 replaced = item
                 go(.create)
@@ -348,7 +348,7 @@ struct CertificateSheet: View {
                     Text(isPasswordShown ? password : String(repeating: "•", count: 12))
                         .font(.body.monospaced()).foregroundStyle(Palette.ink).lineLimit(1).minimumScaleFactor(0.5)
                         .textSelection(.enabled)
-                        .accessibilityLabel(isPasswordShown ? password : "Hidden")
+                        .accessibilityLabel(isPasswordShown ? password : L("Hidden"))
                         .contextMenu {
                             Button { copy(password) } label: { Label("Copy Password", systemImage: "doc.on.doc") }
                         }
@@ -358,7 +358,7 @@ struct CertificateSheet: View {
                         Icon(hasCopied ? "check" : "copy", size: 20).foregroundStyle(hasCopied ? Palette.good : Palette.quiet).frame(width: 44, height: 44)
                     }
                     .buttonStyle(Pressable())
-                    .accessibilityLabel(hasCopied ? "Copied" : "Copy password")
+                    .accessibilityLabel(LocalizedStringKey(hasCopied ? "Copied" : "Copy password"))
                     .padding(.trailing, -12)
                 }
             }

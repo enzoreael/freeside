@@ -70,7 +70,7 @@ struct LogsView: View {
                         UIPasteboard.general.string = log.exportText
                         copies += 1
                     } label: { Icon(hasCopied ? "check" : "copy") }
-                        .accessibilityLabel(hasCopied ? "Copied full log" : "Copy full log")
+                        .accessibilityLabel(LocalizedStringKey(hasCopied ? "Copied full log" : "Copy full log"))
                     ShareLink(item: log.exportText) { Icon("share") }.accessibilityLabel("Share full log")
                     Button {
                         popup = .clearLog { withAnimation(Motion.glide) { log.clear() } }
@@ -117,7 +117,7 @@ struct LogLines: View {
                     if showsResults, line.level == .command, let result = result(of: line) {
                         Icon(result.icon, size: 15).foregroundStyle(result.color)
                             .alignmentGuide(.firstTextBaseline) { $0.height * 0.82 }
-                            .accessibilityHidden(false).accessibilityLabel(result.text)
+                            .accessibilityHidden(false).accessibilityLabel(LocalizedStringKey(result.text))
                     }
                 }
                 .lineLimit(wraps ? nil : 1)

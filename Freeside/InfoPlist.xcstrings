@@ -1,0 +1,17 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeside 会出现在这台 iPhone 的“设置”中，以便你完成配对。不会有任何内容离开你的 iPhone。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

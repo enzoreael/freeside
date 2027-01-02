@@ -91,16 +91,16 @@ struct HomeView: View {
     private var waiting: (app: AppItem, job: Job, title: String)? {
         guard signing.ready, device.verification == .needsVerification || device.verification == .failed,
               let app = library.waitingApp, let job = library.waiting?.job else { return nil }
-        return (app, job, "Start and \(job.rawValue.lowercased())")
+        return (app, job, L("Start and %@", L(job.rawValue.lowercased())))
     }
 
     /// The one thing worth saying right now. Nothing when all is well.
     private var message: (text: String, color: Color, icon: String)? {
-        if !device.isOSVersionSupported { return ("Freeside needs \(Device.supportedRange)", Palette.fail, "warning") }
+        if !device.isOSVersionSupported { return (L("Freeside needs %@", Device.supportedRange), Palette.fail, "warning") }
         if let container { return (container.notice, Palette.warn, "warning") }
         if device.expiryNeedsReboot, device.isRunning { return ("Restart your iPhone once to finish", Palette.warn, "warning") }
         if !signing.ready { return ("Add your certificate to get started", Palette.lightSteel, "info") }
-        if let waiting { return ("\(waiting.app.shownName) is waiting to be \(waiting.job == .update ? "updated" : "installed")", Palette.lightSteel, "info") }
+        if let waiting { return (L("%@ is waiting to be %@", waiting.app.shownName, waiting.job == .update ? L("updated") : L("installed")), Palette.lightSteel, "info") }
         return switch device.verification {
         case .failed: ("Device access couldn't start", Palette.fail, "warning")
         case .needsVerification: ("Device access isn't running", Palette.warn, "warning")
@@ -137,10 +137,10 @@ struct HomeView: View {
     private func utility(_ title: String, _ line: String, icon: String, color: Color) -> some View {
         HStack(spacing: 12) {
             Icon(icon, size: 20).foregroundStyle(color == Palette.ink ? Palette.quiet : color)
-            Text(title).style(.row, color)
+            Text(LocalizedStringKey(title)).style(.row, color)
             Spacer(minLength: 8)
             if !textSize.isAccessibilitySize {
-                Text(line).style(.line, Palette.faint).lineLimit(1).minimumScaleFactor(0.75)
+                Text(LocalizedStringKey(line)).style(.line, Palette.faint).lineLimit(1).minimumScaleFactor(0.75)
             }
         }
         .padding(.horizontal, 18)
@@ -248,7 +248,7 @@ private struct AccessButton: View {
     }
 
     private func label(_ text: String) -> some View {
-        Text(text).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        Text(LocalizedStringKey(text)).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
     }
 
     /// The picture right before the name, so it is clear at a glance which app comes.
@@ -308,7 +308,7 @@ private struct Banner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Icon(icon, size: 18).padding(.top, 1)
-            Text(text)
+            Text(LocalizedStringKey(text))
                 .font(TextStyle.label.font)
                 .multilineTextAlignment(.leading)
                 .lineLimit(nil)

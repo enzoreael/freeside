@@ -210,7 +210,7 @@ nonisolated enum AppFiles {
             }
             return Listing(entries: entries, error: nil)
         } catch {
-            return Listing(entries: [], error: "Couldn't read this folder: \(error.localizedDescription)")
+            return Listing(entries: [], error: L("Couldn't read this folder: %@", error.localizedDescription))
         }
     }
 
@@ -837,7 +837,7 @@ struct AppFolderPage: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(Pressable())
-                .accessibilityLabel("Delete \(entry.name)")
+                .accessibilityLabel(L("Delete %@", entry.name))
                 .padding(.trailing, 8)
             }
         }
@@ -880,7 +880,7 @@ struct AppFolderPage: View {
         popup = Popup(
             icon: "trash",
             color: Palette.fail,
-            title: "Delete \(entry.name)?",
+            title: L("Delete %@?", entry.name),
             text: entry.isDirectory ? "This folder and everything inside it is removed permanently"
                                     : "This file is removed permanently",
             detail: entry.url.path,
@@ -893,10 +893,10 @@ struct AppFolderPage: View {
             let error = await AppFiles.delete(entry.url)
             if let error {
                 log.add("Couldn't delete \(entry.name): \(error)", .error)
-                popup = .problem("Couldn't delete \(entry.name)", error)
+                popup = .problem(L("Couldn't delete %@", entry.name), error)
             } else {
                 log.add("Deleted \(entry.name) from \(appName)")
-                gone = Gone(text: "\(entry.name) is deleted", isGood: true)
+                gone = Gone(text: L("%@ is deleted", entry.name), isGood: true)
                 await load()
             }
         }

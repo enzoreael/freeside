@@ -28,8 +28,8 @@ struct PasswordField: UIViewRepresentable {
         field.adjustsFontForContentSizeCategory = true
         field.textColor = UIColor(Palette.ink)
         field.tintColor = UIColor(Palette.ink)
-        field.attributedPlaceholder = NSAttributedString(string: prompt, attributes: [.foregroundColor: UIColor(Palette.faint)])
-        field.accessibilityLabel = prompt
+        field.attributedPlaceholder = NSAttributedString(string: L(prompt), attributes: [.foregroundColor: UIColor(Palette.faint)])
+        field.accessibilityLabel = L(prompt)
         field.isSecureTextEntry = !isShown
         field.autocorrectionType = .no
         field.autocapitalizationType = .none
@@ -109,12 +109,12 @@ struct ShowButton: View {
 
     var body: some View {
         Button { isShown.toggle() } label: {
-            Text("Show").hidden().overlay(alignment: .trailing) { Text(isShown ? "Hide" : "Show").fixedSize() }
+            Text("Show").hidden().overlay(alignment: .trailing) { Text(LocalizedStringKey(isShown ? "Hide" : "Show")).fixedSize() }
                 .frame(minWidth: 50, minHeight: 44, alignment: .trailing)
         }
         .font(TextStyle.line.font.weight(.semibold))
         .foregroundStyle(Palette.quiet)
         .buttonStyle(Pressable())
-        .accessibilityLabel(isShown ? "Hide" : "Show")
+        .accessibilityLabel(LocalizedStringKey(isShown ? "Hide" : "Show"))
     }
 }
